@@ -18,9 +18,9 @@ public record CourseLessonsDto(
     int TotalLessons,
     int CompletedLessons,
     bool IsExamUnlocked,
+    bool HasPassedExam,
     List<LessonDetailDto> Lessons
 );
-
 public record CreateLessonRequest(
     [Required, MaxLength(150)] string Title,
     [Required] string Content,

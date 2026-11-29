@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using SilicaLab.Api.Data;
 using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Dtos;
-using SilicaLab.Api.Services;
+
+namespace SilicaLab.Api.Services;
 
 public interface IStudentExamService
 {
@@ -103,7 +104,7 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
             remainingAttempts,
             canStartNewAttempt,
             activeAttempt?.AttemptId,
-            attempts.Any(a => a.Passed == true),
+            attempts.Any(a => a.Passed is true),
             certificateCode,
             attempts
         );

@@ -44,3 +44,37 @@ export interface CourseQueryParams {
   page?: number;
   pageSize?: number;
 }
+
+export interface CourseLessonSummaryDto {
+  id: string;
+  title: string;
+  order: number;
+  hasVideo: boolean;
+  isCompleted: boolean;
+}
+
+export interface CourseDetailsDto extends CourseCoverData {
+  id: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  category: string;
+  teacherId: string;
+  teacher: string;
+  level: CourseLevel;
+  status: CourseStatus;
+  studentsCount: number;
+  hasExam: boolean;
+  isEnrolled: boolean;
+  completedLessonsCount: number;
+  totalLessonsCount: number;
+  createdAt: string;
+  publishedAt?: string | null;
+  lessons: CourseLessonSummaryDto[];
+}
+
+export interface EnrollResponseDto {
+  enrollmentId: string;
+  courseId: string;
+  enrolledAt: string;
+}

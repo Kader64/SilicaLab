@@ -1,7 +1,9 @@
 import type {
   CategoryDto,
+  CourseDetailsDto,
   CourseQueryParams,
   CourseSummaryDto,
+  EnrollResponseDto,
   PagedResponse,
 } from "../types/courses";
 import { api } from "./client";
@@ -26,5 +28,13 @@ export const coursesApi = {
           pageSize: params.pageSize ?? 9,
         },
       })
+      .then((r) => r.data),
+
+  getCourseById: (id: string) =>
+    api.get<CourseDetailsDto>(`/courses/${id}`).then((r) => r.data),
+
+  enroll: (courseId: string) =>
+    api
+      .post<EnrollResponseDto>(`/courses/${courseId}/enroll`)
       .then((r) => r.data),
 };

@@ -71,6 +71,10 @@ public class LessonService(AppDbContext dbContext) : ILessonService
                 .ToHashSetAsync()
             : [];
 
+        var hasPassedExam = enrollmentId.HasValue && await dbContext.ExamAttempts
+            .AsNoTracking()
+            .AnyAsync(a => a.EnrollmentId == enrollmentId.Value && a.Passed == true);
+
         var lessons = await dbContext.Lessons
             .AsNoTracking()
             .Where(l => l.CourseId == courseId)
@@ -96,6 +100,7 @@ public class LessonService(AppDbContext dbContext) : ILessonService
             totalLessons,
             completedCount,
             isExamUnlocked,
+            hasPassedExam,
             lessons
         );
     }
@@ -371,6 +376,15 @@ public class LessonService(AppDbContext dbContext) : ILessonService
         }
         else if (!completed && existingProgress is not null)
         {
+            var hasPassedExam = await dbContext.ExamAttempts
+                .AsNoTracking()
+                .AnyAsync(a => a.EnrollmentId == enrollment.Id && a.Passed == true);
+
+            if (hasPassedExam)
+            {
+                return Error.Validation("Lesson.ExamAlreadyPassed", "Lessons cannot be unmarked after passing the final exam.");
+            }
+
             dbContext.LessonProgress.Remove(existingProgress);
             await dbContext.SaveChangesAsync();
         }

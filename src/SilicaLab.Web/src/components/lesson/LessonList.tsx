@@ -2,16 +2,15 @@ import { CheckCircle2, Circle, ClipboardCheck, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "../../lib/cn";
 import { pluralize } from "../../lib/format";
-import type { Lesson } from "../../types";
+import type { LessonDetailDto } from "../../types/lessons";
 import { lessonLink } from "./lessonLink";
 
 export type LessonListProps = {
-  lessons: Lesson[];
+  lessons: LessonDetailDto[];
   currentId: string;
   completedIds: Set<string>;
   remaining: number;
   examPath: string;
-  /** Called after a lesson link is clicked (closes the mobile menu). */
   onNavigate?: () => void;
 };
 
@@ -21,7 +20,7 @@ function LessonRow({
   isDone,
   onNavigate,
 }: {
-  lesson: Lesson;
+  lesson: LessonDetailDto;
   isCurrent: boolean;
   isDone: boolean;
   onNavigate?: () => void;
@@ -33,16 +32,25 @@ function LessonRow({
       aria-current={isCurrent ? "page" : undefined}
       className={cn(
         "group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors",
-        isCurrent ? "bg-accent-soft font-semibold text-accent-dark" : "text-body hover:bg-line/60 hover:text-ink",
+        isCurrent
+          ? "bg-accent-soft font-semibold text-accent-dark"
+          : "text-body hover:bg-line/60 hover:text-ink",
       )}
     >
       {isDone ? (
-        <CheckCircle2 size={17} aria-label="Completed" className="shrink-0 text-success" />
+        <CheckCircle2
+          size={17}
+          aria-label="Completed"
+          className="shrink-0 text-success"
+        />
       ) : (
         <Circle
           size={17}
           aria-hidden="true"
-          className={cn("shrink-0 transition-colors", isCurrent ? "text-accent-dark" : "text-muted group-hover:text-ink")}
+          className={cn(
+            "shrink-0 transition-colors",
+            isCurrent ? "text-accent-dark" : "text-muted group-hover:text-ink",
+          )}
         />
       )}
       <span>
@@ -52,7 +60,13 @@ function LessonRow({
   );
 }
 
-function ExamRow({ remaining, examPath }: { remaining: number; examPath: string }) {
+function ExamRow({
+  remaining,
+  examPath,
+}: {
+  remaining: number;
+  examPath: string;
+}) {
   if (remaining === 0) {
     return (
       <Link
@@ -78,7 +92,14 @@ function ExamRow({ remaining, examPath }: { remaining: number; examPath: string 
   );
 }
 
-export default function LessonList({ lessons, currentId, completedIds, remaining, examPath, onNavigate }: LessonListProps) {
+export default function LessonList({
+  lessons,
+  currentId,
+  completedIds,
+  remaining,
+  examPath,
+  onNavigate,
+}: LessonListProps) {
   return (
     <ul className="space-y-0.5">
       {lessons.map((lesson) => (

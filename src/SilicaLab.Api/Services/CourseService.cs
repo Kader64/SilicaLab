@@ -68,7 +68,7 @@ public class CourseService(AppDbContext dbContext) : ICourseService
         };
 
         var totalCount = await coursesQuery.CountAsync();
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double) pageSize));
         var safePage = Math.Min(page, totalPages);
 
         var items = await coursesQuery
@@ -191,7 +191,6 @@ public class CourseService(AppDbContext dbContext) : ICourseService
             }
         }
 
-        // Only expose SuspensionReason to the owning Teacher or Admin
         var visibleSuspensionReason = (isOwner || isAdmin) ? course.SuspensionReason : null;
 
         return new CourseDetailDto(
