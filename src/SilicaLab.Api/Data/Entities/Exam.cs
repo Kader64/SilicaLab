@@ -8,6 +8,7 @@ public class Exam
     public int PassMarkPercent { get; set; } = 70;
     public int? TimeLimitMinutes { get; set; }
     public int? MaxAttempts { get; set; }
+    public int MaxFocusLosses { get; set; } = 3;
 
     // Navigation properties
     public Course Course { get; set; } = null!;

@@ -379,6 +379,11 @@ namespace SilicaLab.Api.Data.Migrations
                     b.Property<int?>("MaxAttempts")
                         .HasColumnType("integer");
 
+                    b.Property<int>("MaxFocusLosses")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3);
+
                     b.Property<int>("PassMarkPercent")
                         .HasColumnType("integer");
 
@@ -393,6 +398,8 @@ namespace SilicaLab.Api.Data.Migrations
                     b.ToTable("Exams", null, t =>
                         {
                             t.HasCheckConstraint("CK_Exams_MaxAttempts", "\"MaxAttempts\" IS NULL OR \"MaxAttempts\" >= 1");
+
+                            t.HasCheckConstraint("CK_Exams_MaxFocusLosses", "\"MaxFocusLosses\" >= 1");
 
                             t.HasCheckConstraint("CK_Exams_PassMarkPercent", "\"PassMarkPercent\" >= 0 AND \"PassMarkPercent\" <= 100");
 
@@ -414,6 +421,14 @@ namespace SilicaLab.Api.Data.Migrations
 
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FocusLossCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxFocusLosses")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3);
 
                     b.Property<int>("PassMarkPercent")
                         .HasColumnType("integer");
@@ -449,7 +464,12 @@ namespace SilicaLab.Api.Data.Migrations
 
                     b.HasIndex("EnrollmentId", "ExamId");
 
-                    b.ToTable("ExamAttempts", (string)null);
+                    b.ToTable("ExamAttempts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExamAttempts_FocusLossCount", "\"FocusLossCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_ExamAttempts_MaxFocusLosses", "\"MaxFocusLosses\" >= 1");
+                        });
                 });
 
             modelBuilder.Entity("SilicaLab.Api.Data.Entities.Lesson", b =>

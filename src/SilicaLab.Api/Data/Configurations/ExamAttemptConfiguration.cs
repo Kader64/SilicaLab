@@ -8,7 +8,15 @@ public class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAttempt>
 {
     public void Configure(EntityTypeBuilder<ExamAttempt> builder)
     {
-        builder.ToTable("ExamAttempts");
+        builder.ToTable("ExamAttempts", t =>
+        {
+            t.HasCheckConstraint("CK_ExamAttempts_FocusLossCount", "\"FocusLossCount\" >= 0");
+            t.HasCheckConstraint("CK_ExamAttempts_MaxFocusLosses", "\"MaxFocusLosses\" >= 1");
+        });
+        
+        builder.Property(ea => ea.MaxFocusLosses)
+            .HasDefaultValue(3);
+
         builder.HasKey(ea => ea.Id);
 
         builder.Property(ea => ea.Status)

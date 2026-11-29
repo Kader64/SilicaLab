@@ -18,9 +18,14 @@ public record StudentExamOverviewDto(
     Guid ExamId,
     Guid CourseId,
     string CourseTitle,
+    string CoverType,
+    string CoverGradient,
+    string CoverIcon,
+    string? ThumbnailUrl,
     int PassMarkPercent,
     int? TimeLimitMinutes,
     int? MaxAttempts,
+    int MaxFocusLosses,
     int ActiveQuestionsCount,
     bool IsUnlocked,
     int CompletedLessons,
@@ -55,12 +60,21 @@ public record ActiveExamAttemptDto(
     DateTimeOffset StartedAt,
     DateTimeOffset? ExpiresAt,
     int PassMarkPercent,
+    int FocusLossCount,
+    int MaxFocusLosses,
     List<ExamQuestionDto> Questions
 );
 
 public record SaveAttemptAnswerRequest(
     [Required] Guid QuestionId,
     Guid? SelectedAnswerId
+);
+
+public record FocusLossResponseDto(
+    Guid AttemptId,
+    int FocusLossCount,
+    int MaxFocusLosses,
+    bool IsCancelled
 );
 
 public record ExamAttemptResultDto(

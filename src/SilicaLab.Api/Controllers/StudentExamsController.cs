@@ -55,6 +55,26 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
             errors => errors.ToProblem());
     }
 
+    [HttpPost("exam-attempts/{attemptId:guid}/focus-loss")]
+    public async Task<IResult> RecordFocusLoss(Guid attemptId)
+    {
+        var result = await studentExamService.RecordFocusLossAsync(attemptId, GetCurrentUserId());
+
+        return result.Match(
+            response => Results.Ok(response),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPost("exam-attempts/{attemptId:guid}/abandon")]
+    public async Task<IResult> AbandonAttempt(Guid attemptId)
+    {
+        var result = await studentExamService.AbandonAttemptAsync(attemptId, GetCurrentUserId());
+
+        return result.Match(
+            summary => Results.Ok(summary),
+            errors => errors.ToProblem());
+    }
+
     [HttpPost("exam-attempts/{attemptId:guid}/submit")]
     public async Task<IResult> SubmitAttempt(Guid attemptId)
     {

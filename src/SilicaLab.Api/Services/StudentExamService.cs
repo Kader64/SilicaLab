@@ -13,6 +13,8 @@ public interface IStudentExamService
     Task<ErrorOr<ActiveExamAttemptDto>> StartOrResumeAttemptAsync(Guid courseId, Guid userId);
     Task<ErrorOr<ActiveExamAttemptDto>> GetAttemptStateAsync(Guid attemptId, Guid userId);
     Task<ErrorOr<Success>> SaveAnswerAsync(Guid attemptId, Guid userId, SaveAttemptAnswerRequest request);
+    Task<ErrorOr<FocusLossResponseDto>> RecordFocusLossAsync(Guid attemptId, Guid userId);
+    Task<ErrorOr<ExamAttemptResultDto>> AbandonAttemptAsync(Guid attemptId, Guid userId);
     Task<ErrorOr<ExamAttemptResultDto>> SubmitAttemptAsync(Guid attemptId, Guid userId);
 }
 
@@ -29,6 +31,10 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
             {
                 e.Id,
                 CourseTitle = e.Course.Title,
+                e.Course.CoverType,
+                e.Course.CoverGradient,
+                e.Course.CoverIcon,
+                e.Course.ThumbnailUrl,
                 CourseStatus = e.Course.Status,
                 TotalLessons = e.Course.Lessons.Count,
                 CompletedLessons = e.LessonProgress.Count,
@@ -40,6 +46,7 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
                         e.Course.Exam.PassMarkPercent,
                         e.Course.Exam.TimeLimitMinutes,
                         e.Course.Exam.MaxAttempts,
+                        e.Course.Exam.MaxFocusLosses,
                         ActiveQuestionsCount = e.Course.Exam.Questions.Count(q => !q.IsArchived)
                     }
             })
@@ -93,9 +100,14 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
             enrollment.Exam.Id,
             courseId,
             enrollment.CourseTitle,
+            enrollment.CoverType.ToString(),
+            enrollment.CoverGradient,
+            enrollment.CoverIcon,
+            enrollment.ThumbnailUrl,
             enrollment.Exam.PassMarkPercent,
             enrollment.Exam.TimeLimitMinutes,
             enrollment.Exam.MaxAttempts,
+            enrollment.Exam.MaxFocusLosses,
             enrollment.Exam.ActiveQuestionsCount,
             isUnlocked,
             enrollment.CompletedLessons,
@@ -128,7 +140,8 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
                         e.Course.Exam.Id,
                         e.Course.Exam.PassMarkPercent,
                         e.Course.Exam.TimeLimitMinutes,
-                        e.Course.Exam.MaxAttempts
+                        e.Course.Exam.MaxAttempts,
+                        e.Course.Exam.MaxFocusLosses
                     }
             })
             .FirstOrDefaultAsync();
@@ -189,6 +202,8 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
                 : null,
             ShuffleSeed = RandomNumberGenerator.GetInt32(1, int.MaxValue),
             PassMarkPercent = enrollment.Exam.PassMarkPercent,
+            FocusLossCount = 0,
+            MaxFocusLosses = enrollment.Exam.MaxFocusLosses,
             AttemptAnswers = activeQuestionIds.ConvertAll(qId => new AttemptAnswer
             {
                 Id = Guid.CreateVersion7(),
@@ -236,7 +251,9 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
                 a.StartedAt,
                 a.ExpiresAt,
                 a.ShuffleSeed,
-                a.PassMarkPercent
+                a.PassMarkPercent,
+                a.FocusLossCount,
+                a.MaxFocusLosses
             })
             .FirstOrDefaultAsync();
 
@@ -290,14 +307,13 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
             attempt.StartedAt,
             attempt.ExpiresAt,
             attempt.PassMarkPercent,
+            attempt.FocusLossCount,
+            attempt.MaxFocusLosses,
             shuffledQuestions
         );
     }
 
-    public async Task<ErrorOr<Success>> SaveAnswerAsync(
-        Guid attemptId,
-        Guid userId,
-        SaveAttemptAnswerRequest request)
+    public async Task<ErrorOr<Success>> SaveAnswerAsync(Guid attemptId, Guid userId, SaveAttemptAnswerRequest request)
     {
         var target = await dbContext.AttemptAnswers
             .AsNoTracking()
@@ -335,6 +351,96 @@ public class StudentExamService(AppDbContext dbContext, IExamGradingService grad
             .ExecuteUpdateAsync(s => s.SetProperty(aa => aa.SelectedAnswerId, request.SelectedAnswerId));
 
         return Result.Success;
+    }
+
+    public async Task<ErrorOr<FocusLossResponseDto>> RecordFocusLossAsync(Guid attemptId, Guid userId)
+    {
+        var attempt = await dbContext.ExamAttempts
+            .AsNoTracking()
+            .Where(a => a.Id == attemptId && a.Enrollment.StudentId == userId)
+            .Select(a => new
+            {
+                a.Id,
+                a.Status,
+                a.ExpiresAt,
+                a.FocusLossCount,
+                a.MaxFocusLosses
+            })
+            .FirstOrDefaultAsync();
+
+        if (attempt is null)
+            return Error.NotFound("ExamAttempt.NotFound", "Exam attempt was not found.");
+
+        if (attempt.Status != AttemptStatus.InProgress)
+        {
+            return new FocusLossResponseDto(
+                attempt.Id,
+                attempt.FocusLossCount,
+                attempt.MaxFocusLosses,
+                attempt.Status == AttemptStatus.Cancelled
+            );
+        }
+
+        if (attempt.ExpiresAt.HasValue && DateTimeOffset.UtcNow >= attempt.ExpiresAt.Value)
+        {
+            await gradingService.GradeAndFinalizeAsync(attempt.Id, userId, isExpired: true);
+            return new FocusLossResponseDto(attempt.Id, attempt.FocusLossCount, attempt.MaxFocusLosses, IsCancelled: false);
+        }
+
+        await dbContext.ExamAttempts
+            .Where(a => a.Id == attemptId && a.Status == AttemptStatus.InProgress)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.FocusLossCount, a => a.FocusLossCount + 1));
+
+        var updatedCount = await dbContext.ExamAttempts
+            .AsNoTracking()
+            .Where(a => a.Id == attemptId)
+            .Select(a => a.FocusLossCount)
+            .FirstAsync();
+
+        var isCancelled = updatedCount >= attempt.MaxFocusLosses;
+
+        if (isCancelled)
+        {
+            await dbContext.ExamAttempts
+                .Where(a => a.Id == attemptId && a.Status == AttemptStatus.InProgress)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(a => a.Status, AttemptStatus.Cancelled)
+                    .SetProperty(a => a.SubmittedAt, DateTimeOffset.UtcNow)
+                    .SetProperty(a => a.ScorePercent, 0m)
+                    .SetProperty(a => a.Passed, false));
+        }
+
+        return new FocusLossResponseDto(
+            attempt.Id,
+            updatedCount,
+            attempt.MaxFocusLosses,
+            isCancelled
+        );
+    }
+
+    public async Task<ErrorOr<ExamAttemptResultDto>> AbandonAttemptAsync(Guid attemptId, Guid userId)
+    {
+        var attempt = await dbContext.ExamAttempts
+            .AsNoTracking()
+            .Where(a => a.Id == attemptId && a.Enrollment.StudentId == userId)
+            .Select(a => new { a.Id, a.Status })
+            .FirstOrDefaultAsync();
+
+        if (attempt is null)
+            return Error.NotFound("ExamAttempt.NotFound", "Exam attempt was not found.");
+
+        if (attempt.Status == AttemptStatus.InProgress)
+        {
+            await dbContext.ExamAttempts
+                .Where(a => a.Id == attemptId && a.Status == AttemptStatus.InProgress)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(a => a.Status, AttemptStatus.Cancelled)
+                    .SetProperty(a => a.SubmittedAt, DateTimeOffset.UtcNow)
+                    .SetProperty(a => a.ScorePercent, 0m)
+                    .SetProperty(a => a.Passed, false));
+        }
+
+        return await gradingService.GetAttemptResultAsync(attempt.Id, userId);
     }
 
     public async Task<ErrorOr<ExamAttemptResultDto>> SubmitAttemptAsync(Guid attemptId, Guid userId)
