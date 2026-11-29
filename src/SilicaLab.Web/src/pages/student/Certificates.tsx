@@ -1,14 +1,79 @@
-import { Award, Download, ExternalLink } from "lucide-react";
+import { AlertCircle, Award, Download, ExternalLink } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/client";
 import DescriptionList from "../../components/ui/DescriptionList";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { myCertificates } from "../../mocks/data";
+import { formatDate } from "../../lib/format";
+import {
+  useDownloadCertificatePdf,
+  useMyCertificates,
+} from "../../queries/certificates.query";
 
 export default function Certificates() {
-  // TODO API: GET /api/me/certificates
-  if (myCertificates.length === 0) {
+  const {
+    data: certificates = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useMyCertificates();
+
+  const downloadMutation = useDownloadCertificatePdf();
+  const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
+
+  async function handleDownload(code: string) {
+    setDownloadingCode(code);
+    try {
+      await downloadMutation.mutateAsync(code);
+    } finally {
+      setDownloadingCode(null);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Certificates"
+          description="Your certificates are verifiable by anyone with the code."
+        />
+        <div className="grid animate-pulse gap-6 md:grid-cols-2" aria-busy="true">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="h-72 rounded-2xl bg-surface-muted" />
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (isError) {
+    return (
+      <>
+        <PageHeader title="Certificates" />
+        <div className="card">
+          <EmptyState
+            icon={AlertCircle}
+            title="Could not load certificates"
+            description={getApiErrorMessage(error)}
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => refetch()}
+              >
+                Try again
+              </button>
+            }
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (certificates.length === 0) {
     return (
       <>
         <PageHeader title="Certificates" />
@@ -35,24 +100,32 @@ export default function Certificates() {
         description="Your certificates are verifiable by anyone with the code."
       />
 
+      {downloadMutation.isError && (
+        <p className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          {getApiErrorMessage(downloadMutation.error, "Failed to download certificate PDF.")}
+        </p>
+      )}
+
       <ul className="grid gap-6 md:grid-cols-2">
-        {myCertificates.map((c) => {
-          const revoked = c.status === "Revoked";
+        {certificates.map((c) => {
+          const status = c.isRevoked ? "Revoked" : "Active";
+          const isDownloading = downloadingCode === c.code;
+
           return (
-            <li key={c.code} className="card-feature p-6">
+            <li key={c.id} className="card-feature p-6">
               <div className="flex items-start justify-between gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
                   <Award size={26} aria-hidden="true" />
                 </span>
-                <StatusBadge status={c.status} />
+                <StatusBadge status={status} />
               </div>
 
-              <h2 className="mt-4 text-lg font-bold text-ink">{c.course}</h2>
+              <h2 className="mt-4 text-lg font-bold text-ink">{c.courseTitle}</h2>
               <DescriptionList
                 className="mt-3"
                 items={[
-                  { label: "Issued", value: c.date },
-                  { label: "Score", value: `${c.score}%` },
+                  { label: "Issued", value: formatDate(c.issuedAt) },
+                  { label: "Score", value: `${Math.round(c.scorePercent)}%` },
                   {
                     label: "Code",
                     value: <span className="font-mono">{c.code}</span>,
@@ -60,14 +133,21 @@ export default function Certificates() {
                 ]}
               />
 
+              {c.isRevoked && c.revocationReason && (
+                <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                  Revoked: {c.revocationReason}
+                </p>
+              )}
+
               <div className="mt-5 flex flex-wrap gap-3">
-                {/* TODO API: GET /api/certificates/{code}/pdf */}
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={revoked}
+                  disabled={c.isRevoked || isDownloading}
+                  onClick={() => handleDownload(c.code)}
                 >
-                  <Download size={16} /> Download PDF
+                  <Download size={16} />
+                  {isDownloading ? "Downloading..." : "Download PDF"}
                 </button>
                 <Link to={`/verify/${c.code}`} className="btn btn-secondary">
                   <ExternalLink size={16} /> Verify
