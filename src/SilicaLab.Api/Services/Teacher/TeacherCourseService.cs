@@ -3,8 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using SilicaLab.Api.Data;
 using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Dtos;
+using SilicaLab.Api.Services.Student;
 
-namespace SilicaLab.Api.Services;
+namespace SilicaLab.Api.Services.Teacher;
 
 public interface ITeacherCourseService
 {
@@ -16,7 +17,7 @@ public interface ITeacherCourseService
     Task<ErrorOr<CourseDetailDto>> UnpublishCourseAsync(Guid courseId, Guid teacherId);
 }
 
-public class TeacherCourseService(AppDbContext dbContext, ICourseService courseService) : ITeacherCourseService
+public class TeacherCourseService(AppDbContext dbContext, IStudentCourseService courseService) : ITeacherCourseService
 {
     public async Task<ErrorOr<List<TeacherCourseSummaryDto>>> GetMyCoursesAsync(Guid teacherId)
     {

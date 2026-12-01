@@ -1,16 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using SilicaLab.Api.Extensions;
-using SilicaLab.Api.Services;
 using SilicaLab.Api.Dtos;
 using System.Security.Claims;
 using SilicaLab.Api.Common;
 using Microsoft.AspNetCore.Authorization;
+using SilicaLab.Api.Services.Teacher;
+using SilicaLab.Api.Services.Student;
 
 namespace SilicaLab.Api.Controllers;
 
 [ApiController]
 [Route("api/courses")]
-public class CoursesController(ICourseService courseService, ITeacherCourseService teacherCourseService) : ControllerBase
+public class CoursesController(IStudentCourseService courseService, ITeacherCourseService teacherCourseService) : ControllerBase
 {
     // Student
     [HttpGet]

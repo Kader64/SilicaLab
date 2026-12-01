@@ -86,3 +86,4 @@ export interface ExamAttemptResultDto {
   passed: boolean;
   certificateCode: string | null;
 }
+

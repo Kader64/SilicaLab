@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SilicaLab.Api.Common;
 using SilicaLab.Api.Extensions;
 using SilicaLab.Api.Services;
+using SilicaLab.Api.Services.Student;
 
 namespace SilicaLab.Api.Controllers;
 

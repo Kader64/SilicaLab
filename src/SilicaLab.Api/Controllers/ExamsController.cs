@@ -4,16 +4,21 @@ using Microsoft.AspNetCore.Mvc;
 using SilicaLab.Api.Common;
 using SilicaLab.Api.Dtos;
 using SilicaLab.Api.Extensions;
-using SilicaLab.Api.Services;
+using SilicaLab.Api.Services.Teacher;
+using SilicaLab.Api.Services.Student;
 
 namespace SilicaLab.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = Policies.CanLearn)]
+[Authorize]
 [Route("api")]
-public class StudentExamsController(IStudentExamService studentExamService) : ControllerBase
+public class ExamsController(
+    IStudentExamService studentExamService,
+    ITeacherExamService teacherExamService) : ControllerBase
 {
+    // Student
     [HttpGet("courses/{courseId:guid}/exam")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> GetExamOverview(Guid courseId)
     {
         var result = await studentExamService.GetCourseExamOverviewAsync(courseId, GetCurrentUserId());
@@ -24,6 +29,7 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpPost("courses/{courseId:guid}/exam/attempts")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> StartOrResumeAttempt(Guid courseId)
     {
         var result = await studentExamService.StartOrResumeAttemptAsync(courseId, GetCurrentUserId());
@@ -34,6 +40,7 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpGet("exam-attempts/{attemptId:guid}")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> GetAttemptState(Guid attemptId)
     {
         var result = await studentExamService.GetAttemptStateAsync(attemptId, GetCurrentUserId());
@@ -44,6 +51,7 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpPut("exam-attempts/{attemptId:guid}/answers")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> SaveAnswer(
         Guid attemptId,
         [FromBody] SaveAttemptAnswerRequest request)
@@ -56,6 +64,7 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpPost("exam-attempts/{attemptId:guid}/focus-loss")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> RecordFocusLoss(Guid attemptId)
     {
         var result = await studentExamService.RecordFocusLossAsync(attemptId, GetCurrentUserId());
@@ -66,6 +75,7 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpPost("exam-attempts/{attemptId:guid}/abandon")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> AbandonAttempt(Guid attemptId)
     {
         var result = await studentExamService.AbandonAttemptAsync(attemptId, GetCurrentUserId());
@@ -76,12 +86,43 @@ public class StudentExamsController(IStudentExamService studentExamService) : Co
     }
 
     [HttpPost("exam-attempts/{attemptId:guid}/submit")]
+    [Authorize(Policy = Policies.CanLearn)]
     public async Task<IResult> SubmitAttempt(Guid attemptId)
     {
         var result = await studentExamService.SubmitAttemptAsync(attemptId, GetCurrentUserId());
 
         return result.Match(
             summary => Results.Ok(summary),
+            errors => errors.ToProblem());
+    }
+
+    // Teacher
+    [HttpGet("courses/{courseId:guid}/exam/manage")]
+    [Authorize(Policy = Policies.CanTeach)]
+    public async Task<IResult> GetExamConfig(Guid courseId)
+    {
+        var result = await teacherExamService.GetExamConfigAsync(
+            courseId,
+            GetCurrentUserId(),
+            User.IsInRole(Roles.Admin));
+
+        return result.Match(
+            exam => Results.Ok(exam),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPut("courses/{courseId:guid}/exam")]
+    [Authorize(Policy = Policies.CanTeach)]
+    public async Task<IResult> UpsertExamConfig(Guid courseId, [FromBody] UpsertExamRequest request)
+    {
+        var result = await teacherExamService.UpsertExamConfigAsync(
+            courseId,
+            GetCurrentUserId(),
+            User.IsInRole(Roles.Admin),
+            request);
+
+        return result.Match(
+            exam => Results.Ok(exam),
             errors => errors.ToProblem());
     }
 

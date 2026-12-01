@@ -4,7 +4,7 @@ using SilicaLab.Api.Data;
 using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Dtos;
 
-namespace SilicaLab.Api.Services;
+namespace SilicaLab.Api.Services.Student;
 
 public interface IEnrollmentService
 {

@@ -13,6 +13,8 @@ using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Data.Seeders;
 using SilicaLab.Api.Services;
 using QuestPDF;
+using SilicaLab.Api.Services.Teacher;
+using SilicaLab.Api.Services.Student;
 
 QuestPDF.Settings.License = LicenseType.Community;
 
@@ -63,13 +65,19 @@ builder.Services.AddSingleton<ITokenService, TokenService>(); // Provides JWT to
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddHostedService<TokenCleanupService>();
 
-builder.Services.AddScoped<ICourseService, CourseService>();
-builder.Services.AddScoped<ILessonService, LessonService>();
+// Student
+builder.Services.AddScoped<IStudentCourseService, StudentCourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
-builder.Services.AddScoped<IExamGradingService, ExamGradingService>();
+builder.Services.AddScoped<IStudentLessonService, StudentLessonService>();
 builder.Services.AddScoped<IStudentExamService, StudentExamService>();
+builder.Services.AddScoped<IExamGradingService, ExamGradingService>();
 builder.Services.AddScoped<ICertificateService, CertificateService>();
+
+// Teacher
 builder.Services.AddScoped<ITeacherCourseService, TeacherCourseService>();
+builder.Services.AddScoped<ITeacherLessonService, TeacherLessonService>();
+builder.Services.AddScoped<ITeacherExamService, TeacherExamService>();
+
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
