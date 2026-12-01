@@ -115,6 +115,7 @@ public partial class CertificateService(AppDbContext dbContext) : ICertificateSe
 
         var pdfBytes = Document.Create(container =>
         {
+            // move to different file as template.
             container.Page(page =>
             {
                 page.Size(PageSizes.A4.Landscape());

@@ -1,7 +1,7 @@
 export const COURSE_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
 export type CourseLevel = (typeof COURSE_LEVELS)[number];
 
-export type CourseStatus = "Draft" | "Published" | "Suspended";
+export type CourseStatus = "Draft" | "Published" | "Unpublished" | "Suspended";
 export type CoverType = "Gradient" | "Image";
 
 export interface CategoryDto {
@@ -94,4 +94,38 @@ export interface EnrollResponseDto {
   enrollmentId: string;
   courseId: string;
   enrolledAt: string;
+}
+
+// Teacher
+export interface TeacherCourseSummaryDto {
+  id: string;
+  title: string;
+  category: string;
+  level: CourseLevel;
+  status: CourseStatus;
+  suspensionReason: string | null;
+  lessons: number;
+  students: number;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface UpsertCourseRequest extends CourseCoverData {
+  title: string;
+  description: string;
+  categoryId: string;
+  level: CourseLevel;
+}
+
+export interface PublishChecklistItemDto {
+  label: string;
+  ok: boolean;
+}
+
+export interface CoursePublishCheckDto {
+  courseId: string;
+  status: CourseStatus;
+  canPublish: boolean;
+  checklist: PublishChecklistItemDto[];
 }

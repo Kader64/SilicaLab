@@ -9,17 +9,19 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import type { Lesson } from "../../types";
+import type { LessonOverviewDto } from "../../types/courses";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import EmptyState from "../ui/EmptyState";
 
 interface Props {
   courseId: string;
-  initialLessons: Lesson[];
+  initialLessons: LessonOverviewDto[];
   examQuestionCount?: number;
   readOnly?: boolean;
+  onReorder?: (lessonIds: string[]) => void;
+  onDelete?: (lessonId: string) => void;
 }
 
 export default function LessonsSection({
@@ -27,15 +29,26 @@ export default function LessonsSection({
   initialLessons,
   examQuestionCount = 0,
   readOnly = false,
+  onReorder,
+  onDelete,
 }: Props) {
   const [items, setItems] = useState(initialLessons);
-  const [toDelete, setToDelete] = useState<Lesson | null>(null);
+  const [toDelete, setToDelete] = useState<LessonOverviewDto | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  // TODO API: PUT /api/courses/{id}/lessons/order, DELETE /api/lessons/{id}
-  const renumber = (list: Lesson[]) =>
+  useEffect(() => {
+    setItems(initialLessons);
+  }, [initialLessons]);
+
+  const renumber = (list: LessonOverviewDto[]) =>
     list.map((l, i) => ({ ...l, order: i + 1 }));
+
+  function applyReorder(next: LessonOverviewDto[]) {
+    const renumbered = renumber(next);
+    setItems(renumbered);
+    onReorder?.(renumbered.map((l) => l.id));
+  }
 
   function move(index: number, direction: -1 | 1) {
     const next = [...items];
@@ -43,7 +56,7 @@ export default function LessonsSection({
       next[index + direction],
       next[index],
     ];
-    setItems(renumber(next));
+    applyReorder(next);
   }
 
   function handleDragStart(e: DragEvent<HTMLLIElement>, id: string) {
@@ -76,7 +89,7 @@ export default function LessonsSection({
       const next = [...items];
       const [moved] = next.splice(fromIndex, 1);
       next.splice(toIndex, 0, moved);
-      setItems(renumber(next));
+      applyReorder(next);
     }
 
     resetDrag();
@@ -88,7 +101,11 @@ export default function LessonsSection({
   }
 
   function remove() {
-    if (toDelete) setItems(renumber(items.filter((l) => l.id !== toDelete.id)));
+    if (toDelete) {
+      const targetId = toDelete.id;
+      setItems(renumber(items.filter((l) => l.id !== targetId)));
+      onDelete?.(targetId);
+    }
     setToDelete(null);
   }
 
@@ -104,7 +121,7 @@ export default function LessonsSection({
             to={`/teach/courses/${courseId}/lessons/new`}
             className="btn btn-secondary"
           >
-            <Plus size={16} /> Add lesson
+            <Plus size={16} aria-hidden="true" /> Add lesson
           </Link>
         )}
       </div>
@@ -149,14 +166,11 @@ export default function LessonsSection({
               <span className="flex-1 text-base font-semibold text-ink">
                 {lesson.title}
               </span>
-              {lesson.videoUrl && (
+              {lesson.hasVideo && (
                 <span title="Has video" className="text-muted">
                   <Video size={18} aria-label="Has video" />
                 </span>
               )}
-              <span className="hidden w-16 text-right text-sm tabular-nums text-muted sm:block">
-                {lesson.duration}
-              </span>
               {!readOnly && (
                 <div className="flex items-center gap-1">
                   <button
@@ -199,7 +213,7 @@ export default function LessonsSection({
           );
         })}
 
-        {/* Pinned Final Exam row — always last, cannot be dragged */}
+        {/* Pinned Final Exam row - always last, cannot be dragged */}
         <li
           draggable={false}
           onDragOver={(e) => e.preventDefault()}

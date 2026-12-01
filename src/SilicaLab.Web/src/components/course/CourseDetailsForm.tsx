@@ -1,9 +1,15 @@
-import { COURSE_LEVELS } from "../../types/courses";
-import { categories } from "../../mocks/data";
-import type { Course } from "../../types";
+import { useCategories } from "../../queries/courses.query";
+import { COURSE_LEVELS, type CourseDetailsDto } from "../../types/courses";
 import Field from "../ui/Field";
 
-export default function CourseDetailsForm({ course }: { course?: Course }) {
+export default function CourseDetailsForm({
+  course,
+}: {
+  course?: CourseDetailsDto;
+}) {
+  const { data: categories = [], isLoading: categoriesLoading } =
+    useCategories();
+
   return (
     <section className="space-y-5 pb-8">
       <h2 className="section-title">Details</h2>
@@ -26,6 +32,7 @@ export default function CourseDetailsForm({ course }: { course?: Course }) {
             name="description"
             className="input min-h-28"
             defaultValue={course?.description}
+            maxLength={2000}
             required
           />
         )}
@@ -35,12 +42,23 @@ export default function CourseDetailsForm({ course }: { course?: Course }) {
           {(control) => (
             <select
               {...control}
-              name="category"
+              name="categoryId"
               className="input"
-              defaultValue={course?.category}
+              key={
+                categoriesLoading ? "loading" : (course?.categoryId ?? "new")
+              }
+              defaultValue={course?.categoryId ?? ""}
+              required
             >
+              {categoriesLoading && (
+                <option value="" disabled>
+                  Loading categories...
+                </option>
+              )}
               {categories.map((c) => (
-                <option key={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
           )}
@@ -51,10 +69,12 @@ export default function CourseDetailsForm({ course }: { course?: Course }) {
               {...control}
               name="level"
               className="input"
-              defaultValue={course?.level}
+              defaultValue={course?.level ?? "Beginner"}
             >
               {COURSE_LEVELS.map((level) => (
-                <option key={level}>{level}</option>
+                <option key={level} value={level}>
+                  {level}
+                </option>
               ))}
             </select>
           )}

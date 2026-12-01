@@ -1,13 +1,14 @@
-import { BookOpen, Pencil, Plus } from "lucide-react";
+import { AlertCircle, BookOpen, Pencil, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/client";
 import DataTable, { type Column } from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { courses } from "../../mocks/data";
-import type { Course } from "../../types";
+import { useTeacherCourses } from "../../queries/courses.query";
+import type { TeacherCourseSummaryDto } from "../../types/courses";
 
-const columns: Column<Course>[] = [
+const columns: Column<TeacherCourseSummaryDto>[] = [
   {
     header: "Course",
     cell: (c) => (
@@ -26,14 +27,21 @@ const columns: Column<Course>[] = [
     className: "text-right",
     cell: (c) => (
       <Link to={`/teach/courses/${c.id}`} className="btn btn-secondary btn-sm">
-        <Pencil size={14} /> Edit
+        <Pencil size={14} aria-hidden="true" /> Edit
       </Link>
     ),
   },
 ];
 
 export default function TeacherCourses() {
-  // TODO API: GET /api/teach/courses (only the courses of the logged-in teacher)
+  const {
+    data: courses = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useTeacherCourses();
+
   const suspended = courses.filter((c) => c.status === "Suspended");
 
   return (
@@ -43,7 +51,7 @@ export default function TeacherCourses() {
         description="Create, edit and publish your courses."
         actions={
           <Link to="/teach/courses/new" className="btn btn-primary">
-            <Plus size={16} /> New course
+            <Plus size={16} aria-hidden="true" /> New course
           </Link>
         }
       />
@@ -55,23 +63,48 @@ export default function TeacherCourses() {
         </p>
       ))}
 
-      <DataTable
-        columns={columns}
-        rows={courses}
-        rowKey={(c) => c.id}
-        empty={
+      {isLoading ? (
+        <div className="animate-pulse space-y-3" aria-busy="true">
+          <div className="h-12 rounded-lg bg-surface-muted" />
+          <div className="h-16 rounded-lg bg-surface-muted" />
+          <div className="h-16 rounded-lg bg-surface-muted" />
+        </div>
+      ) : isError ? (
+        <div className="card">
           <EmptyState
-            icon={BookOpen}
-            title="You have no courses yet"
-            description="Create your first course and publish it when it is ready."
+            icon={AlertCircle}
+            title="Could not load your courses"
+            description={getApiErrorMessage(error)}
             action={
-              <Link to="/teach/courses/new" className="btn btn-primary">
-                <Plus size={16} /> New course
-              </Link>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => refetch()}
+              >
+                Try again
+              </button>
             }
           />
-        }
-      />
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={courses}
+          rowKey={(c) => c.id}
+          empty={
+            <EmptyState
+              icon={BookOpen}
+              title="You have no courses yet"
+              description="Create your first course and publish it when it is ready."
+              action={
+                <Link to="/teach/courses/new" className="btn btn-primary">
+                  <Plus size={16} aria-hidden="true" /> New course
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </>
   );
 }

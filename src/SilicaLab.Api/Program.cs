@@ -69,6 +69,7 @@ builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<IExamGradingService, ExamGradingService>();
 builder.Services.AddScoped<IStudentExamService, StudentExamService>();
 builder.Services.AddScoped<ICertificateService, CertificateService>();
+builder.Services.AddScoped<ITeacherCourseService, TeacherCourseService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
