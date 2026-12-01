@@ -4,10 +4,13 @@ import type {
   FocusLossResponseDto,
   SaveAttemptAnswerRequest,
   StudentExamOverviewDto,
+  TeacherExamConfigDto,
+  UpsertExamRequest,
 } from "../types/exams.ts";
 import { api } from "./client.ts";
 
 export const examsApi = {
+  // Student
   getOverview: (courseId: string) =>
     api
       .get<StudentExamOverviewDto>(`/courses/${courseId}/exam`)
@@ -41,5 +44,16 @@ export const examsApi = {
   submitAttempt: (attemptId: string) =>
     api
       .post<ExamAttemptResultDto>(`/exam-attempts/${attemptId}/submit`)
+      .then((r) => r.data),
+
+  // Teacher
+  getManage: (courseId: string) =>
+    api
+      .get<TeacherExamConfigDto>(`/courses/${courseId}/exam/manage`)
+      .then((r) => r.data),
+
+  upsert: (courseId: string, payload: UpsertExamRequest) =>
+    api
+      .put<TeacherExamConfigDto>(`/courses/${courseId}/exam`, payload)
       .then((r) => r.data),
 };

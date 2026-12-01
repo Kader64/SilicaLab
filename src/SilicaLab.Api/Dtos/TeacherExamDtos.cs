@@ -41,7 +41,7 @@ public record UpsertQuestionRequest(
 );
 
 public record UpsertExamRequest(
-    [Range(1, 100)] int PassMarkPercent,
+    [Range(0, 100)] int PassMarkPercent,
     [Range(1, 300)] int? TimeLimitMinutes,
     [Range(1, 50)] int? MaxAttempts,
     [Range(0, 20)] int MaxFocusLosses,

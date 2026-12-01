@@ -176,7 +176,6 @@ public class TeacherExamService(AppDbContext dbContext) : ITeacherExamService
                     Order = qOrder,
                     IsArchived = false
                 };
-                exam.Questions.Add(question);
                 dbContext.Questions.Add(question);
             }
 
@@ -240,7 +239,6 @@ public class TeacherExamService(AppDbContext dbContext) : ITeacherExamService
                     Order = aOrder,
                     IsArchived = false
                 };
-                question.Answers.Add(answer);
                 dbContext.Answers.Add(answer);
             }
         }
