@@ -44,7 +44,7 @@ export default function CourseDetails() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl animate-pulse space-y-6">
+      <div className="mx-auto max-w-5xl animate-pulse space-y-6">
         <div className="h-5 w-48 rounded bg-line" />
         <div className="h-44 w-full rounded-lg bg-line" />
         <div className="h-24 w-full rounded-lg bg-line" />
@@ -158,7 +158,7 @@ export default function CourseDetails() {
           )}
         </div>
 
-        <p className="mt-3 text-base leading-relaxed text-body sm:text-lg">
+        <p className="mt-3 wrap-break-word text-base leading-relaxed text-body sm:text-lg">
           {course.description}
         </p>
 
@@ -191,29 +191,15 @@ export default function CourseDetails() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               {progress.hasPassedExam && progress.certificateCode ? (
                 <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    to={`/verify/${progress.certificateCode}`}
-                    className="btn btn-primary btn-lg"
-                  >
-                    <Award size={18} aria-hidden="true" />
-                    View certificate
-                  </Link>
                   {nextLesson && (
                     <Link
                       to={lessonPath(nextLesson.id)}
-                      className="btn btn-secondary btn-lg"
+                      className="btn btn-primary btn-lg"
                     >
                       Review lessons
                     </Link>
                   )}
                 </div>
-              ) : progress.isExamUnlocked && course.exam ? (
-                <Link
-                  to={`/learn/${course.id}/exam`}
-                  className="btn btn-primary btn-lg"
-                >
-                  Take final exam
-                </Link>
               ) : (
                 nextLesson && (
                   <Link
@@ -225,7 +211,7 @@ export default function CourseDetails() {
                 )
               )}
 
-              <div className="card w-full max-w-xs px-4 py-2.5">
+              <div className="w-full max-w-xs">
                 <ProgressBar
                   done={doneLessons}
                   total={totalLessons}
@@ -241,47 +227,42 @@ export default function CourseDetails() {
                 </p>
               )}
 
-              {isOwner ? (
-                <Link
-                  to={`/teach/courses/${course.id}`}
-                  className="btn btn-primary btn-lg"
-                >
-                  Manage your course
-                </Link>
-              ) : !user || canEnroll ? (
-                <button
-                  type="button"
-                  disabled={enrollMutation.isPending}
-                  className="btn btn-primary flex-col items-start px-8 py-3.5 text-left"
-                  onClick={handleEnrollClick}
-                >
-                  <span className="text-base font-bold">
-                    {enrollMutation.isPending
-                      ? "Enrolling..."
-                      : "Enroll for free"}
+              <div className="flex flex-wrap items-center gap-4">
+                {isOwner ? (
+                  <Link
+                    to={`/teach/courses/${course.id}`}
+                    className="btn btn-primary btn-lg"
+                  >
+                    Manage your course
+                  </Link>
+                ) : !user || canEnroll ? (
+                  <button
+                    type="button"
+                    disabled={enrollMutation.isPending}
+                    className="btn btn-primary btn-lg"
+                    onClick={handleEnrollClick}
+                  >
+                    {enrollMutation.isPending ? "Enrolling..." : "Enroll now"}
+                  </button>
+                ) : (
+                  <p className="text-sm text-muted">
+                    Admin accounts cannot enroll in courses.
+                  </p>
+                )}
+
+                <span className="flex items-center gap-1.5 text-sm text-body">
+                  <Users size={15} aria-hidden="true" className="text-muted" />
+                  <span>
+                    <strong className="font-semibold text-ink">
+                      {course.enrolledStudentsCount.toLocaleString()}
+                    </strong>{" "}
+                    {pluralize(course.enrolledStudentsCount, "student")} already
+                    enrolled
                   </span>
-                  <span className="text-xs font-normal opacity-90">
-                    Starts immediately • Full self-paced access
-                  </span>
-                </button>
-              ) : (
-                <p className="text-sm text-muted">
-                  Admin accounts cannot enroll in courses.
-                </p>
-              )}
+                </span>
+              </div>
             </div>
           )}
-
-          <p className="mt-3 flex items-center gap-1.5 text-sm text-body">
-            <Users size={15} aria-hidden="true" className="text-muted" />
-            <span>
-              <strong className="font-semibold text-ink">
-                {course.enrolledStudentsCount.toLocaleString()}
-              </strong>{" "}
-              {pluralize(course.enrolledStudentsCount, "student")} already
-              enrolled
-            </span>
-          </p>
         </div>
       </section>
 
@@ -435,22 +416,11 @@ export default function CourseDetails() {
                       <CheckCircle2 size={16} aria-hidden="true" />
                       Passed
                     </span>
-                    {progress.certificateCode && (
-                      <Link
-                        to={`/verify/${progress.certificateCode}`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        Certificate ({progress.certificateCode})
-                      </Link>
-                    )}
                   </>
                 ) : progress?.isExamUnlocked ? (
-                  <Link
-                    to={`/learn/${course.id}/exam`}
-                    className="btn btn-primary btn-sm"
-                  >
-                    Take exam
-                  </Link>
+                  <span className="font-medium text-accent-dark">
+                    Unlocked
+                  </span>
                 ) : (
                   <span className="flex items-center gap-1.5">
                     <Lock size={14} aria-hidden="true" />

@@ -21,12 +21,14 @@ export default function Lesson() {
   const { courseId } = useParams<{ courseId: string }>();
   const [searchParams] = useSearchParams();
 
-  const { data, isLoading, isError, error, refetch } = useCourseLessons(courseId);
+  const { data, isLoading, isError, error, refetch } =
+    useCourseLessons(courseId);
   const toggleCompletion = useToggleLessonCompletion(courseId ?? "");
 
   const lessons = data?.lessons ?? [];
   const requestedLessonId = searchParams.get("lesson");
-  const currentLesson = lessons.find((l) => l.id === requestedLessonId) ?? lessons[0];
+  const currentLesson =
+    lessons.find((l) => l.id === requestedLessonId) ?? lessons[0];
 
   const completedIds = useMemo(
     () => new Set(lessons.filter((l) => l.isCompleted).map((l) => l.id)),
@@ -181,7 +183,11 @@ export default function Lesson() {
               })
             }
           />
-          <ExamUnlock remaining={remaining} examPath={examPath} />
+          <ExamUnlock
+            remaining={remaining}
+            examPath={examPath}
+            hasPassed={data.hasPassedExam}
+          />
         </section>
       </div>
     </div>
