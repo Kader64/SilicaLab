@@ -162,7 +162,7 @@ export default function CourseDetails() {
           {course.description}
         </p>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-body">
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-body">
           <span className="flex items-center gap-1.5">
             <User size={16} aria-hidden="true" className="text-muted" />
             Instructor:{" "}
@@ -288,7 +288,7 @@ export default function CourseDetails() {
       {/* 4-COLUMN HIGHLIGHTS BAR */}
       <section
         aria-label="Course highlights"
-        className="card mt-8 grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+        className="card mt-6 grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
       >
         <div className="p-5">
           <div className="flex items-center gap-2 font-bold text-ink">
@@ -346,7 +346,7 @@ export default function CourseDetails() {
       </section>
 
       {/* COURSE CONTENT + MATCHING FINAL EXAM ROW */}
-      <section id="course-content" className="mt-10">
+      <section id="course-content" className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">Course content</h2>
           <p className="text-sm text-muted">
