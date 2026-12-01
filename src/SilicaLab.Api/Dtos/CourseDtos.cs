@@ -57,6 +57,7 @@ public record StudentCourseProgressDto(
     Guid EnrollmentId,
     DateTimeOffset EnrolledAt,
     int CompletedLessonsCount,
+    List<Guid> CompletedLessonIds,
     bool IsExamUnlocked,
     bool HasPassedExam,
     string? CertificateCode

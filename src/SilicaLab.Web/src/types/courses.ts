@@ -45,12 +45,29 @@ export interface CourseQueryParams {
   pageSize?: number;
 }
 
-export interface CourseLessonSummaryDto {
+export interface LessonOverviewDto {
   id: string;
   title: string;
   order: number;
   hasVideo: boolean;
-  isCompleted: boolean;
+}
+
+export interface ExamOverviewDto {
+  id: string;
+  passMarkPercent: number;
+  timeLimitMinutes: number | null;
+  maxAttempts: number | null;
+  questionCount: number;
+}
+
+export interface StudentCourseProgressDto {
+  enrollmentId: string;
+  enrolledAt: string;
+  completedLessonsCount: number;
+  completedLessonIds: string[];
+  isExamUnlocked: boolean;
+  hasPassedExam: boolean;
+  certificateCode: string | null;
 }
 
 export interface CourseDetailsDto extends CourseCoverData {
@@ -63,14 +80,14 @@ export interface CourseDetailsDto extends CourseCoverData {
   teacher: string;
   level: CourseLevel;
   status: CourseStatus;
-  studentsCount: number;
-  hasExam: boolean;
-  isEnrolled: boolean;
-  completedLessonsCount: number;
-  totalLessonsCount: number;
+  suspensionReason: string | null;
   createdAt: string;
-  publishedAt?: string | null;
-  lessons: CourseLessonSummaryDto[];
+  updatedAt: string;
+  publishedAt: string | null;
+  enrolledStudentsCount: number;
+  lessons: LessonOverviewDto[];
+  exam: ExamOverviewDto | null;
+  studentProgress: StudentCourseProgressDto | null;
 }
 
 export interface EnrollResponseDto {

@@ -163,7 +163,7 @@ public class CourseService(AppDbContext dbContext) : ICourseService
                 {
                     e.Id,
                     e.EnrolledAt,
-                    CompletedCount = e.LessonProgress.Count,
+                    CompletedLessonIds = e.LessonProgress.Select(lp => lp.LessonId).ToList(),
                     HasPassedExam = e.ExamAttempts.Any(a => a.Passed == true),
                     CertificateCode = dbContext.Certificates
                         .Where(cert =>
@@ -178,12 +178,14 @@ public class CourseService(AppDbContext dbContext) : ICourseService
             if (enrollment is not null)
             {
                 var totalLessons = course.Lessons.Count;
-                var isExamUnlocked = totalLessons > 0 && enrollment.CompletedCount >= totalLessons;
+                var completedCount = enrollment.CompletedLessonIds.Count;
+                var isExamUnlocked = totalLessons > 0 && completedCount >= totalLessons;
 
                 studentProgress = new StudentCourseProgressDto(
                     enrollment.Id,
                     enrollment.EnrolledAt,
-                    enrollment.CompletedCount,
+                    completedCount,
+                    enrollment.CompletedLessonIds,
                     isExamUnlocked,
                     enrollment.HasPassedExam,
                     enrollment.CertificateCode
