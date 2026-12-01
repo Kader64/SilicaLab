@@ -11,6 +11,7 @@ export type LessonListProps = {
   completedIds: Set<string>;
   remaining: number;
   examPath: string;
+  hasPassedExam?: boolean;
   onNavigate?: () => void;
 };
 
@@ -60,17 +61,28 @@ function LessonRow({
   );
 }
 
-function ExamRow({
-  remaining,
-  examPath,
-}: {
-  remaining: number;
-  examPath: string;
-}) {
+function ExamRow({remaining, examPath, hasPassedExam = false, onNavigate,}: { remaining: number; examPath: string; hasPassedExam?: boolean; onNavigate?: () => void;}) {
+  if (hasPassedExam) {
+    return (
+      <Link
+        to={`${examPath}/result`}
+        onClick={onNavigate}
+        className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-success transition-colors hover:bg-success-soft"
+      >
+        <span className="flex items-center gap-3">
+          <CheckCircle2 size={17} aria-hidden="true" className="shrink-0" />
+          Final exam
+        </span>
+        <span className="text-xs font-medium">Passed</span>
+      </Link>
+    );
+  }
+
   if (remaining === 0) {
     return (
       <Link
         to={examPath}
+        onClick={onNavigate}
         className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-semibold text-accent-dark transition-colors hover:bg-accent-soft"
       >
         <ClipboardCheck size={17} aria-hidden="true" className="shrink-0" />
@@ -98,6 +110,7 @@ export default function LessonList({
   completedIds,
   remaining,
   examPath,
+  hasPassedExam = false,
   onNavigate,
 }: LessonListProps) {
   return (
@@ -113,7 +126,12 @@ export default function LessonList({
         </li>
       ))}
       <li>
-        <ExamRow remaining={remaining} examPath={examPath} />
+        <ExamRow
+          remaining={remaining}
+          examPath={examPath}
+          hasPassedExam={hasPassedExam}
+          onNavigate={onNavigate}
+        />
       </li>
     </ul>
   );

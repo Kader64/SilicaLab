@@ -27,7 +27,10 @@ export default function ExamResult() {
 
   if (isLoading && !state?.result) {
     return (
-      <div className="mx-auto max-w-md animate-pulse space-y-4 py-20 text-center" aria-busy="true">
+      <div
+        className="mx-auto max-w-md animate-pulse space-y-4 py-20 text-center"
+        aria-busy="true"
+      >
         <div className="mx-auto h-4 w-20 rounded bg-surface-muted" />
         <div className="mx-auto h-16 w-36 rounded bg-surface-muted" />
         <div className="mx-auto h-4 w-48 rounded bg-surface-muted" />
@@ -43,7 +46,11 @@ export default function ExamResult() {
           title="Could not load exam result"
           description={getApiErrorMessage(error)}
           action={
-            <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => refetch()}
+            >
               Try again
             </button>
           }
@@ -59,20 +66,28 @@ export default function ExamResult() {
     return <CourseNotFound />;
   }
 
-  const isCancelled = Boolean(state?.cancelled) || attempt.status === "Cancelled";
+  const isCancelled =
+    Boolean(state?.cancelled) || attempt.status === "Cancelled";
   const passMarkPercent = attempt.passMarkPercent;
   const score = isCancelled ? 0 : Math.round(attempt.scorePercent ?? 0);
   const passed = !isCancelled && Boolean(attempt.passed);
   const canRetry =
     !passed &&
-    (overview ? overview.canStartNewAttempt || (overview.remainingAttempts ?? 1) > 0 : false);
+    (overview
+      ? overview.canStartNewAttempt || (overview.remainingAttempts ?? 1) > 0
+      : false);
+  const certCode = attempt.certificateCode ?? overview?.certificateCode;
 
   return (
     <div className="mx-auto max-w-md py-20 text-center">
-      <p className={cn("eyebrow", passed ? "text-success" : "text-danger-dark")}>
+      <p
+        className={cn("eyebrow", passed ? "text-success" : "text-danger-dark")}
+      >
         {isCancelled ? "Cancelled" : passed ? "Passed" : "Not passed"}
       </p>
-      <h1 className="mt-2 text-7xl font-extrabold tracking-tight text-ink">{score}%</h1>
+      <h1 className="mt-2 text-7xl font-extrabold tracking-tight text-ink">
+        {score}%
+      </h1>
       <p className="mt-3 text-muted">
         {isCancelled
           ? "Attempt was cancelled due to leaving the exam page."
@@ -89,7 +104,10 @@ export default function ExamResult() {
 
       <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
         {passed || overview?.hasPassed ? (
-          <Link to="/certificates" className="btn btn-primary">
+          <Link
+            to={certCode ? `/verify/${certCode}` : "/certificates"}
+            className="btn btn-primary"
+          >
             View certificate
           </Link>
         ) : canRetry ? (

@@ -1,7 +1,7 @@
 import { isAxiosError } from "axios";
 import { AlertCircle, Lock } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../../api/client";
 import CourseNotFound from "../../components/course/CourseNotFound";
 import ExamCancelled from "../../components/exam/ExamCancelled";
@@ -185,6 +185,10 @@ export default function Exam() {
   }
 
   if (phase === "intro") {
+    if (overview.hasPassed) {
+      return <Navigate to={resultPath} replace />;
+    }
+
     return (
       <ExamIntro
         overview={overview}

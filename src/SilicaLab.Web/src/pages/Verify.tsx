@@ -36,10 +36,14 @@ export default function Verify() {
       <main id="main" className="mt-12 w-full max-w-2xl">
         <h1 className="page-title sm:text-4xl">Verify a certificate</h1>
         <p className="mt-2 text-body">
-          Enter the certificate code below to check its official validity and details.
+          Enter the certificate code below to check its official validity and
+          details.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form
+          onSubmit={handleSubmit}
+          className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end"
+        >
           <Field label="Certificate code" className="flex-1">
             {(control) => (
               <input

@@ -40,9 +40,12 @@ export default function Certificates() {
           title="Certificates"
           description="Your certificates are verifiable by anyone with the code."
         />
-        <div className="grid animate-pulse gap-6 md:grid-cols-2" aria-busy="true">
+        <div
+          className="grid animate-pulse gap-6 md:grid-cols-2"
+          aria-busy="true"
+        >
           {Array.from({ length: 2 }).map((_, i) => (
-            <div key={i} className="h-72 rounded-2xl bg-surface-muted" />
+            <div key={i} className="h-72 rounded-lg bg-surface-muted" />
           ))}
         </div>
       </>
@@ -101,8 +104,11 @@ export default function Certificates() {
       />
 
       {downloadMutation.isError && (
-        <p className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          {getApiErrorMessage(downloadMutation.error, "Failed to download certificate PDF.")}
+        <p className="alert alert-danger mb-6">
+          {getApiErrorMessage(
+            downloadMutation.error,
+            "Failed to download certificate PDF.",
+          )}
         </p>
       )}
 
@@ -120,7 +126,10 @@ export default function Certificates() {
                 <StatusBadge status={status} />
               </div>
 
-              <h2 className="mt-4 text-lg font-bold text-ink">{c.courseTitle}</h2>
+              <h2 className="mt-4 wrap-break-word text-lg font-bold text-ink">
+                {c.courseTitle}
+              </h2>
+
               <DescriptionList
                 className="mt-3"
                 items={[
@@ -134,7 +143,7 @@ export default function Certificates() {
               />
 
               {c.isRevoked && c.revocationReason && (
-                <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p className="alert alert-danger mt-3 wrap-break-word text-xs">
                   Revoked: {c.revocationReason}
                 </p>
               )}
@@ -143,14 +152,14 @@ export default function Certificates() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={c.isRevoked || isDownloading}
+                  disabled={c.isRevoked || downloadMutation.isPending}
                   onClick={() => handleDownload(c.code)}
                 >
-                  <Download size={16} />
+                  <Download size={16} aria-hidden="true" />
                   {isDownloading ? "Downloading..." : "Download PDF"}
                 </button>
                 <Link to={`/verify/${c.code}`} className="btn btn-secondary">
-                  <ExternalLink size={16} /> Verify
+                  <ExternalLink size={16} aria-hidden="true" /> Verify
                 </Link>
               </div>
             </li>
