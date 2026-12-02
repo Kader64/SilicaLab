@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/client";
+import { useDeleteLesson, useReorderLessons } from "../../queries/lesson.query";
 import type { LessonOverviewDto } from "../../types/courses";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import EmptyState from "../ui/EmptyState";
@@ -20,8 +22,6 @@ interface Props {
   initialLessons: LessonOverviewDto[];
   examQuestionCount?: number;
   readOnly?: boolean;
-  onReorder?: (lessonIds: string[]) => void;
-  onDelete?: (lessonId: string) => void;
 }
 
 export default function LessonsSection({
@@ -29,13 +29,14 @@ export default function LessonsSection({
   initialLessons,
   examQuestionCount = 0,
   readOnly = false,
-  onReorder,
-  onDelete,
 }: Props) {
   const [items, setItems] = useState(initialLessons);
   const [toDelete, setToDelete] = useState<LessonOverviewDto | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const reorderMutation = useReorderLessons(courseId);
+  const deleteMutation = useDeleteLesson(courseId);
 
   useEffect(() => {
     setItems(initialLessons);
@@ -45,9 +46,13 @@ export default function LessonsSection({
     list.map((l, i) => ({ ...l, order: i + 1 }));
 
   function applyReorder(next: LessonOverviewDto[]) {
+    const previous = items;
     const renumbered = renumber(next);
     setItems(renumbered);
-    onReorder?.(renumbered.map((l) => l.id));
+    reorderMutation.mutate(
+      { lessonIds: renumbered.map((l) => l.id) },
+      { onError: () => setItems(previous) },
+    );
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -101,13 +106,18 @@ export default function LessonsSection({
   }
 
   function remove() {
-    if (toDelete) {
-      const targetId = toDelete.id;
-      setItems(renumber(items.filter((l) => l.id !== targetId)));
-      onDelete?.(targetId);
-    }
+    if (!toDelete) return;
+    const previous = items;
+    const targetId = toDelete.id;
+    setItems(renumber(items.filter((l) => l.id !== targetId)));
     setToDelete(null);
+
+    deleteMutation.mutate(targetId, {
+      onError: () => setItems(previous),
+    });
   }
+
+  const sectionError = reorderMutation.error ?? deleteMutation.error;
 
   return (
     <section className="py-8">
@@ -125,6 +135,12 @@ export default function LessonsSection({
           </Link>
         )}
       </div>
+
+      {sectionError && (
+        <p role="alert" className="alert alert-danger mt-4">
+          {getApiErrorMessage(sectionError)}
+        </p>
+      )}
 
       {items.length === 0 && (
         <div className="mt-5 rounded-lg border border-dashed border-line-strong">
@@ -177,7 +193,7 @@ export default function LessonsSection({
                     type="button"
                     className="icon-btn"
                     aria-label={`Move "${lesson.title}" up`}
-                    disabled={index === 0}
+                    disabled={index === 0 || reorderMutation.isPending}
                     onClick={() => move(index, -1)}
                   >
                     <ArrowUp size={20} />
@@ -186,7 +202,9 @@ export default function LessonsSection({
                     type="button"
                     className="icon-btn"
                     aria-label={`Move "${lesson.title}" down`}
-                    disabled={index === items.length - 1}
+                    disabled={
+                      index === items.length - 1 || reorderMutation.isPending
+                    }
                     onClick={() => move(index, 1)}
                   >
                     <ArrowDown size={20} />
@@ -203,6 +221,7 @@ export default function LessonsSection({
                     type="button"
                     className="icon-btn icon-btn-danger"
                     aria-label={`Delete "${lesson.title}"`}
+                    disabled={deleteMutation.isPending}
                     onClick={() => setToDelete(lesson)}
                   >
                     <Trash2 size={20} />

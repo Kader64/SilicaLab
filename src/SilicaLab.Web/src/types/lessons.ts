@@ -25,3 +25,19 @@ export interface LessonCompletionDto {
   totalLessons: number;
   isExamUnlocked: boolean;
 }
+
+export interface CreateLessonRequest {
+  title: string;
+  content: string;
+  videoUrl?: string | null;
+}
+
+export interface UpdateLessonRequest {
+  title: string;
+  content: string;
+  videoUrl?: string | null;
+}
+
+export interface ReorderLessonsRequest {
+  lessonIds: string[];
+}

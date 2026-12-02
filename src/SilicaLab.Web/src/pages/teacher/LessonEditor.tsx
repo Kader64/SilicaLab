@@ -1,13 +1,23 @@
 import MDEditor from "@uiw/react-md-editor";
-import { useState, type FormEvent } from "react";
+import { isAxiosError } from "axios";
+import { AlertCircle } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/client";
+import CourseNotFound from "../../components/course/CourseNotFound";
 import LessonVideo from "../../components/lesson/LessonVideo";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import EmptyState from "../../components/ui/EmptyState";
 import Field from "../../components/ui/Field";
 import PageHeader from "../../components/ui/PageHeader";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 import { validateVideoUrl } from "../../lib/video";
-import { lessonContent, lessons } from "../../mocks/data";
+import { useCourseDetails } from "../../queries/courses.query";
+import {
+  useCreateLesson,
+  useLessonDetail,
+  useUpdateLesson,
+} from "../../queries/lesson.query";
 
 export default function LessonEditor() {
   const { id, lessonId } = useParams(); // id = course id
@@ -15,40 +25,190 @@ export default function LessonEditor() {
   const isNew = lessonId === "new";
   const coursePath = `/teach/courses/${id}`;
 
-  // TODO API: GET /api/lessons/{lessonId} for an existing lesson
-  const [initial] = useState(() => {
-    const existing = lessons.find((l) => l.id === lessonId);
-    return isNew || !existing
-      ? {
-          title: "",
-          order: String(lessons.length + 1),
-          content: "",
-          videoUrl: "",
-        }
-      : {
-          title: existing.title,
-          order: String(existing.order),
-          content: lessonContent,
-          videoUrl: existing.videoUrl ?? "",
-        };
+  const {
+    data: course,
+    isLoading: isCourseLoading,
+    isError: isCourseError,
+    error: courseError,
+    refetch: refetchCourse,
+  } = useCourseDetails(id);
+
+  const {
+    data: lesson,
+    isLoading: isLessonLoading,
+    isError: isLessonError,
+    error: lessonError,
+    refetch: refetchLesson,
+  } = useLessonDetail(id, isNew ? undefined : lessonId);
+
+  const createMutation = useCreateLesson(id ?? "");
+  const updateMutation = useUpdateLesson(id ?? "", lessonId ?? "");
+
+  const [initializedKey, setInitializedKey] = useState<string | null>(null);
+  const [initial, setInitial] = useState({
+    title: "",
+    content: "",
+    videoUrl: "",
   });
-  const [title, setTitle] = useState(initial.title);
-  const [order, setOrder] = useState(initial.order);
-  const [content, setContent] = useState(initial.content);
-  const [videoUrl, setVideoUrl] = useState(initial.videoUrl);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [videoTouched, setVideoTouched] = useState(false);
+
+  useEffect(() => {
+    if (isNew && initializedKey !== "new") {
+      const empty = {
+        title: "",
+        content: "",
+        videoUrl: "",
+      };
+      setInitial(empty);
+      setTitle(empty.title);
+      setContent(empty.content);
+      setVideoUrl(empty.videoUrl);
+      setInitializedKey("new");
+    } else if (!isNew && lesson && initializedKey !== lesson.id) {
+      const loaded = {
+        title: lesson.title,
+        content: lesson.content,
+        videoUrl: lesson.videoUrl ?? "",
+      };
+      setInitial(loaded);
+      setTitle(loaded.title);
+      setContent(loaded.content);
+      setVideoUrl(loaded.videoUrl);
+      setInitializedKey(lesson.id);
+    }
+  }, [isNew, lesson, initializedKey]);
 
   const videoError = validateVideoUrl(videoUrl);
   const dirty =
     title !== initial.title ||
-    order !== initial.order ||
     content !== initial.content ||
     videoUrl !== initial.videoUrl;
   const guard = useNavigationGuard(dirty);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const isLoading = isCourseLoading || (!isNew && isLessonLoading);
+
+  if (isLoading) {
+    return (
+      <div className="animate-pulse space-y-6" aria-busy="true">
+        <div className="h-12 w-64 rounded-lg bg-surface-muted" />
+        <div className="h-96 rounded-lg bg-surface-muted" />
+      </div>
+    );
+  }
+
+  if (isCourseError) {
+    const status = isAxiosError(courseError)
+      ? courseError.response?.status
+      : undefined;
+    if (status === 404 || status === 403) {
+      return <CourseNotFound backTo="/teach/courses" backLabel="My courses" />;
+    }
+
+    return (
+      <div className="card">
+        <EmptyState
+          icon={AlertCircle}
+          title="Could not load course"
+          description={getApiErrorMessage(courseError)}
+          action={
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => refetchCourse()}
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!course || !id) {
+    return <CourseNotFound backTo="/teach/courses" backLabel="My courses" />;
+  }
+
+  if (!isNew && isLessonError) {
+    const status = isAxiosError(lessonError)
+      ? lessonError.response?.status
+      : undefined;
+    if (status === 404 || status === 403) {
+      return (
+        <div className="card">
+          <EmptyState
+            icon={AlertCircle}
+            title="Lesson not found"
+            description="This lesson may have been deleted or you do not have permission to edit it."
+            action={
+              <Link to={coursePath} className="btn btn-secondary">
+                Back to course
+              </Link>
+            }
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="card">
+        <EmptyState
+          icon={AlertCircle}
+          title="Could not load lesson"
+          description={getApiErrorMessage(lessonError)}
+          action={
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => refetchLesson()}
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!isNew && !lesson) {
+    return (
+      <div className="card">
+        <EmptyState
+          icon={AlertCircle}
+          title="Lesson not found"
+          description="This lesson could not be found in the course."
+          action={
+            <Link to={coursePath} className="btn btn-secondary">
+              Back to course
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const readOnly = course.status === "Suspended";
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const activeError = createMutation.error ?? updateMutation.error;
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // TODO API: POST /api/courses/{id}/lessons or PUT /api/lessons/{lessonId}
+    if (readOnly || isSaving || videoError) return;
+
+    const payload = {
+      title: title.trim(),
+      content: content.trim(),
+      videoUrl: videoUrl.trim() ? videoUrl.trim() : null,
+    };
+
+    if (isNew) {
+      await createMutation.mutateAsync(payload);
+    } else if (lessonId) {
+      await updateMutation.mutateAsync(payload);
+    }
+
     guard.allowLeaving();
     navigate(coursePath);
   }
@@ -60,9 +220,15 @@ export default function LessonEditor() {
         description="Write the lesson in Markdown. File uploads are not available."
       />
 
+      {activeError && (
+        <p role="alert" className="alert alert-danger mb-6">
+          {getApiErrorMessage(activeError)}
+        </p>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid gap-5 sm:grid-cols-4">
-          <Field label="Title" className="sm:col-span-3">
+        <fieldset disabled={readOnly || isSaving} className="min-w-0 space-y-5">
+          <Field label="Title">
             {(control) => (
               <input
                 {...control}
@@ -74,70 +240,63 @@ export default function LessonEditor() {
               />
             )}
           </Field>
-          <Field label="Order">
+
+          <div data-color-mode="light">
+            <label htmlFor="lesson-content" className="label">
+              Content
+            </label>
+            <MDEditor
+              value={content}
+              onChange={(value) => setContent(value ?? "")}
+              preview={readOnly ? "preview" : "edit"}
+              height={320}
+              visibleDragbar
+              textareaProps={{
+                id: "lesson-content",
+                required: true,
+                disabled: readOnly || isSaving,
+              }}
+            />
+          </div>
+
+          <Field
+            label="Video URL (optional)"
+            hint="Only YouTube and Vimeo links are accepted."
+            error={videoTouched ? videoError : null}
+          >
             {(control) => (
               <input
                 {...control}
-                type="number"
+                type="url"
                 className="input"
-                value={order}
-                onChange={(e) => setOrder(e.target.value)}
-                min={1}
-                required
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                onBlur={() => setVideoTouched(true)}
+                placeholder="https://www.youtube.com/watch?v=..."
               />
             )}
           </Field>
-        </div>
-
-        <div data-color-mode="light">
-          <label htmlFor="lesson-content" className="label">
-            Content
-          </label>
-          <MDEditor
-            value={content}
-            onChange={(value) => setContent(value ?? "")}
-            preview="edit"
-            height={320}
-            visibleDragbar
-            textareaProps={{ id: "lesson-content", required: true }}
-          />
-        </div>
-
-        <Field
-          label="Video URL (optional)"
-          hint="Only YouTube and Vimeo links are accepted."
-          error={videoTouched ? videoError : null}
-        >
-          {(control) => (
-            <input
-              {...control}
-              type="url"
-              className="input"
-              value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
-              onBlur={() => setVideoTouched(true)}
-              placeholder="https://www.youtube.com/watch?v=..."
-            />
+          {videoUrl && !videoError && (
+            <LessonVideo url={videoUrl} title={title || "Preview"} />
           )}
-        </Field>
-        {videoUrl && !videoError && (
-          <LessonVideo url={videoUrl} title={title || "Preview"} />
-        )}
+        </fieldset>
 
         <div className="flex-row justify-between gap-3">
           <div className="flex gap-4">
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!!videoError}
-            >
-              Save lesson
-            </button>
+            {!readOnly && (
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={isSaving || !!videoError || !content.trim()}
+              >
+                {isSaving ? "Saving..." : "Save lesson"}
+              </button>
+            )}
             <Link to={coursePath} className="btn btn-secondary">
-              Cancel
+              {readOnly ? "Back to course" : "Cancel"}
             </Link>
           </div>
-          {dirty && (
+          {dirty && !readOnly && (
             <span className="text-sm text-red-500">Unsaved changes</span>
           )}
         </div>
