@@ -1,17 +1,22 @@
-using Microsoft.AspNetCore.Mvc;
-using SilicaLab.Api.Extensions;
-using SilicaLab.Api.Dtos;
 using System.Security.Claims;
-using SilicaLab.Api.Common;
 using Microsoft.AspNetCore.Authorization;
-using SilicaLab.Api.Services.Teacher;
+using Microsoft.AspNetCore.Mvc;
+using SilicaLab.Api.Common;
+using SilicaLab.Api.Dtos;
+using SilicaLab.Api.Extensions;
+using SilicaLab.Api.Services.Admin;
 using SilicaLab.Api.Services.Student;
+using SilicaLab.Api.Services.Teacher;
 
 namespace SilicaLab.Api.Controllers;
 
 [ApiController]
 [Route("api/courses")]
-public class CoursesController(IStudentCourseService courseService, ITeacherCourseService teacherCourseService) : ControllerBase
+public class CoursesController(
+    IStudentCourseService courseService,
+    ITeacherCourseService teacherCourseService,
+    IAdminCourseService adminCourseService,
+    IAdminCategoryService adminCategoryService) : ControllerBase
 {
     // Student
     [HttpGet]
@@ -111,6 +116,85 @@ public class CoursesController(IStudentCourseService courseService, ITeacherCour
 
         return result.Match(
             course => Results.Ok(course),
+            errors => errors.ToProblem());
+    }
+
+    // Admin - Courses
+    [HttpGet("manage")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> GetAdminCourses()
+    {
+        var result = await adminCourseService.GetCoursesAsync();
+
+        return result.Match(
+            courses => Results.Ok(courses),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPut("{id:guid}/suspend")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> SuspendCourse(Guid id, [FromBody] SuspendCourseRequest request)
+    {
+        var result = await adminCourseService.SuspendCourseAsync(GetCurrentUserId(), id, request);
+
+        return result.Match(
+            course => Results.Ok(course),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPut("{id:guid}/restore")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> RestoreCourse(Guid id)
+    {
+        var result = await adminCourseService.RestoreCourseAsync(GetCurrentUserId(), id);
+
+        return result.Match(
+            course => Results.Ok(course),
+            errors => errors.ToProblem());
+    }
+
+    // Admin - Categories
+    [HttpGet("categories/manage")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> GetAdminCategories()
+    {
+        var result = await adminCategoryService.GetCategoriesAsync();
+
+        return result.Match(
+            categories => Results.Ok(categories),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPost("categories")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> CreateCategory([FromBody] UpsertCategoryRequest request)
+    {
+        var result = await adminCategoryService.CreateCategoryAsync(GetCurrentUserId(), request);
+
+        return result.Match(
+            category => Results.Created($"/api/courses/categories/{category.Id}", category),
+            errors => errors.ToProblem());
+    }
+
+    [HttpPut("categories/{id:guid}")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> RenameCategory(Guid id, [FromBody] UpsertCategoryRequest request)
+    {
+        var result = await adminCategoryService.RenameCategoryAsync(GetCurrentUserId(), id, request);
+
+        return result.Match(
+            category => Results.Ok(category),
+            errors => errors.ToProblem());
+    }
+
+    [HttpDelete("categories/{id:guid}")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IResult> DeleteCategory(Guid id)
+    {
+        var result = await adminCategoryService.DeleteCategoryAsync(GetCurrentUserId(), id);
+
+        return result.Match(
+            _ => Results.NoContent(),
             errors => errors.ToProblem());
     }
 

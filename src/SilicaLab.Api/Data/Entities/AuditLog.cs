@@ -9,7 +9,9 @@ public enum AuditAction
     CourseRestored,
     CertificateRevoked,
     CertificateRestored,
-    CategoryCreated
+    CategoryCreated,
+    CategoryRenamed,
+    CategoryDeleted
 }
 
 public enum AuditTargetType

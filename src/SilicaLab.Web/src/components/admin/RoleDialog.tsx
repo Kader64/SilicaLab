@@ -1,11 +1,12 @@
 import { useId, useState } from "react";
-import type { User, UserRole } from "../../types";
+import type { AdminUserDto } from "../../types/admin";
+import type { UserRole } from "../../types/auth";
 import Field from "../ui/Field";
 import Modal from "../ui/Modal";
 
 interface Props {
   /** The user being edited, or null when the dialog is closed. */
-  user: User | null;
+  user: AdminUserDto | null;
   onClose: () => void;
   onConfirm: (role: UserRole) => void;
 }
@@ -17,7 +18,11 @@ function RoleDialogBody({ user, onClose, onConfirm }: Props) {
   const [role, setRole] = useState<UserRole>(user?.role ?? "Student");
 
   // A teacher who owns courses can't become a student.
-  const blocked = user !== null && user.role === "Teacher" && role === "Student" && user.courses > 0;
+  const blocked =
+    user !== null &&
+    user.role === "Teacher" &&
+    role === "Student" &&
+    user.coursesCount > 0;
   const unchanged = role === user?.role;
 
   return (
@@ -30,7 +35,12 @@ function RoleDialogBody({ user, onClose, onConfirm }: Props) {
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" form={formId} className="btn btn-primary" disabled={blocked || unchanged}>
+          <button
+            type="submit"
+            form={formId}
+            className="btn btn-primary"
+            disabled={blocked || unchanged}
+          >
             Change role
           </button>
         </>
@@ -45,24 +55,34 @@ function RoleDialogBody({ user, onClose, onConfirm }: Props) {
         }}
       >
         <p>
-          New role for <strong className="text-ink">{user?.name}</strong>.
+          New role for <strong className="text-ink">{user?.fullName}</strong>.
         </p>
         <Field label="Role">
           {(control) => (
-            <select {...control} className="input" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+            <select
+              {...control}
+              className="input"
+              value={role}
+              onChange={(e) => setRole(e.target.value as UserRole)}
+            >
               {ROLES.map((r) => (
-                <option key={r}>{r}</option>
+                <option key={r} value={r}>
+                  {r}
+                </option>
               ))}
             </select>
           )}
         </Field>
-        {blocked && <p className="alert alert-danger">This teacher still owns courses and cannot become a student.</p>}
+        {blocked && (
+          <p className="alert alert-danger">
+            This teacher still owns courses and cannot become a student.
+          </p>
+        )}
       </form>
     </Modal>
   );
 }
 
-/** Remounts per user, so the selected role resets every time the dialog opens. */
 export default function RoleDialog(props: Props) {
   return <RoleDialogBody key={props.user?.id ?? "closed"} {...props} />;
 }

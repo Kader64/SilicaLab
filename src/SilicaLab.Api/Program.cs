@@ -12,7 +12,7 @@ using SilicaLab.Api.Data;
 using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Data.Seeders;
 using SilicaLab.Api.Services;
-using QuestPDF;
+using SilicaLab.Api.Services.Admin;
 using SilicaLab.Api.Services.Teacher;
 using SilicaLab.Api.Services.Student;
 
@@ -78,6 +78,13 @@ builder.Services.AddScoped<ITeacherCourseService, TeacherCourseService>();
 builder.Services.AddScoped<ITeacherLessonService, TeacherLessonService>();
 builder.Services.AddScoped<ITeacherExamService, TeacherExamService>();
 
+//Admin
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+builder.Services.AddScoped<IAdminCourseService, AdminCourseService>();
+builder.Services.AddScoped<IAdminCertificateService, AdminCertificateService>();
+builder.Services.AddScoped<IAdminCategoryService, AdminCategoryService>();
+builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -96,8 +103,6 @@ if (app.Environment.IsDevelopment())
 
     // Seeding
     var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
-    await AdminDbSeeder.SeedAsync(dbContext, passwordHasher);
-    await CategoryDbSeeder.SeedAsync(dbContext);
 
     // TEMP Seeder for testing ONLY
     await FullDbSeeder.SeedAsync(dbContext, passwordHasher);
