@@ -1,4 +1,4 @@
-import { Ban, BookOpen, CheckCircle2 } from "lucide-react";
+import { Ban, BookOpen, CheckCircle2, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../../api/client";
@@ -69,6 +69,12 @@ export default function AdminCourses() {
           <Link to={`/courses/${c.id}`} className="btn btn-secondary btn-sm">
             View
           </Link>
+          <Link
+            to={`/teach/courses/${c.id}`}
+            className="btn btn-secondary btn-sm inline-flex items-center gap-1"
+          >
+            <Pencil size={14} aria-hidden="true" /> Edit
+          </Link>
           {c.status === "Suspended" ? (
             <button
               type="button"
@@ -97,7 +103,7 @@ export default function AdminCourses() {
     <>
       <PageHeader
         title="Courses"
-        description="Review and moderate every course on the platform."
+        description="Review, edit, and moderate every course on the platform."
       />
 
       {mutationError && (

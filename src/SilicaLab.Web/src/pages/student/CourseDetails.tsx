@@ -9,6 +9,7 @@ import {
   Clock,
   Lock,
   PlayCircle,
+  Settings,
   User,
   Users,
 } from "lucide-react";
@@ -71,6 +72,10 @@ export default function CourseDetails() {
     return <CourseNotFound />;
   }
 
+  const isAdmin = user?.role === "Admin";
+  const isOwner = user?.id === course.teacherId;
+  const canManageCourse = isOwner || isAdmin;
+
   const progress = course.studentProgress;
   const isEnrolled = progress !== null;
   const totalLessons = course.lessons.length;
@@ -83,10 +88,11 @@ export default function CourseDetails() {
     course.lessons.find((l) => !completedIds.has(l.id)) ?? course.lessons[0];
 
   const lessonPath = (lessonId: string) =>
-    `/learn/${course.id}?lesson=${lessonId}`;
+    canManageCourse
+      ? `/teach/courses/${course.id}/lessons/${lessonId}`
+      : `/learn/${course.id}?lesson=${lessonId}`;
 
   const canEnroll = user?.role === "Student" || user?.role === "Teacher";
-  const isOwner = user?.id === course.teacherId;
 
   const handleEnrollClick = () => {
     if (!user) {
@@ -225,12 +231,13 @@ export default function CourseDetails() {
                 </p>
               )}
 
-              {isOwner ? (
+              {canManageCourse ? (
                 <Link
                   to={`/teach/courses/${course.id}`}
-                  className="btn btn-primary btn-lg"
+                  className="btn btn-primary btn-lg inline-flex items-center gap-2"
                 >
-                  Manage your course
+                  <Settings size={18} aria-hidden="true" />
+                  {isOwner ? "Manage your course" : "Manage course"}
                 </Link>
               ) : !user || canEnroll ? (
                 <button
@@ -241,11 +248,7 @@ export default function CourseDetails() {
                 >
                   {enrollMutation.isPending ? "Enrolling..." : "Enroll now"}
                 </button>
-              ) : (
-                <p className="text-sm text-muted">
-                  Admin accounts cannot enroll in courses.
-                </p>
-              )}
+              ) : null}
 
               <span className="flex items-center gap-1.5 text-sm text-body">
                 <Users size={15} aria-hidden="true" className="text-muted" />
@@ -346,7 +349,7 @@ export default function CourseDetails() {
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  {isEnrolled ? (
+                  {isEnrolled || canManageCourse ? (
                     <Link
                       to={lessonPath(lesson.id)}
                       className="text-base font-semibold text-ink hover:text-accent-dark"
@@ -389,9 +392,18 @@ export default function CourseDetails() {
               </span>
 
               <div className="min-w-0 flex-1">
-                <span className="text-base font-semibold text-ink">
-                  Final exam
-                </span>
+                {canManageCourse ? (
+                  <Link
+                    to={`/teach/courses/${course.id}/exam`}
+                    className="text-base font-semibold text-ink hover:text-accent-dark"
+                  >
+                    Final exam
+                  </Link>
+                ) : (
+                  <span className="text-base font-semibold text-ink">
+                    Final exam
+                  </span>
+                )}
                 <span className="ml-2.5 text-sm text-muted">
                   {course.exam.questionCount}{" "}
                   {pluralize(course.exam.questionCount, "question")} • Pass mark{" "}
@@ -406,7 +418,14 @@ export default function CourseDetails() {
               </div>
 
               <div className="flex shrink-0 items-center gap-3 text-sm text-muted">
-                {progress?.hasPassedExam ? (
+                {canManageCourse ? (
+                  <Link
+                    to={`/teach/courses/${course.id}/exam`}
+                    className="font-medium text-accent-dark hover:underline"
+                  >
+                    Edit exam
+                  </Link>
+                ) : progress?.hasPassedExam ? (
                   <span className="flex items-center gap-1 font-medium text-accent-dark">
                     <CheckCircle2 size={16} aria-hidden="true" />
                     Passed
