@@ -98,6 +98,7 @@ Exam
 | Pass mark | 70% by default, set per exam by the teacher (range 0-100%) |
 | Max attempts | Set per exam by the teacher. Default: **unlimited** |
 | Time limit | Optional, per exam, enforced on the server |
+| Max focus losses | 3 by default, set per exam by the teacher. After this many tab/window switches, the attempt is cancelled. |
 | Question order | Shuffled per attempt (answers shuffled too) |
 | Unlock rule | All lessons completed |
 

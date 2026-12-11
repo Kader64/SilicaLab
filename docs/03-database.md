@@ -139,6 +139,7 @@ Exam unlock rule: number of progress rows = number of lessons in the course.
 | PassMarkPercent | int | check 50-100, default 70 |
 | TimeLimitMinutes | int null | check > 0 |
 | MaxAttempts | int null | null = unlimited. Check >= 1 when not null |
+| MaxFocusLosses | int | default 3. Number of tab/window focus losses before attempt is cancelled |
 
 ### 3.9 Question (`Questions`)
 | Column | Type | Notes |

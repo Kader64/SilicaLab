@@ -105,7 +105,9 @@ sequenceDiagram
 Token details (ADR-002, ADR-005):
 - Access token: JWT, 15 minutes, `Authorization: Bearer`, kept in memory only.
 - Refresh token: random value, 7 days. Only its SHA-256 hash is stored.
-  Cookie flags: `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`.
+  Cookie flags:
+  - **Production:** `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`
+  - **Development:** `HttpOnly; SameSite=Lax; Path=/api/auth` (Secure=false for HTTP localhost)
 - Every refresh rotates the token (new token issued, old one revoked and linked
   through `ReplacedByTokenId`).
 - **Reuse detection:** if a revoked token is presented outside a ~10 second grace

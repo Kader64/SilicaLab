@@ -17,6 +17,24 @@ public class AdminUserService(AppDbContext dbContext) : IAdminUserService
 {
     public async Task<ErrorOr<IReadOnlyList<AdminUserDto>>> GetUsersAsync()
     {
+        var coursesCount = await dbContext.Courses
+            .AsNoTracking()
+            .GroupBy(c => c.TeacherId)
+            .Select(g => new { TeacherId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TeacherId, x => x.Count);
+
+        var enrollmentsCount = await dbContext.Enrollments
+            .AsNoTracking()
+            .GroupBy(e => e.StudentId)
+            .Select(g => new { StudentId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x.Count);
+
+        var certificatesCount = await dbContext.Certificates
+            .AsNoTracking()
+            .GroupBy(c => c.StudentId)
+            .Select(g => new { StudentId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x.Count);
+
         var users = await dbContext.Users
             .AsNoTracking()
             .OrderByDescending(u => u.CreatedAt)
@@ -26,9 +44,9 @@ public class AdminUserService(AppDbContext dbContext) : IAdminUserService
                 u.Email,
                 u.Role,
                 u.IsActive,
-                dbContext.Courses.Count(c => c.TeacherId == u.Id),
-                dbContext.Enrollments.Count(e => e.StudentId == u.Id),
-                dbContext.Certificates.Count(c => c.StudentId == u.Id),
+                coursesCount.GetValueOrDefault(u.Id, 0),
+                enrollmentsCount.GetValueOrDefault(u.Id, 0),
+                certificatesCount.GetValueOrDefault(u.Id, 0),
                 u.CreatedAt))
             .ToListAsync();
 

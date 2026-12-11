@@ -73,7 +73,7 @@ public class TeacherExamService(AppDbContext dbContext) : ITeacherExamService
                 CourseStatus: course.Status,
                 PassMarkPercent: 70,
                 TimeLimitMinutes: 30,
-                MaxAttempts: 3,
+                MaxAttempts: null,
                 MaxFocusLosses: 3,
                 Questions: []
             );
