@@ -9,6 +9,7 @@ import {
 } from "react";
 import { authApi } from "../api/auth.api";
 import {
+  isAuthRejection,
   refreshAccessToken,
   setAccessToken,
   setOnUnauthorized,
@@ -31,6 +32,20 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const RESTORE_RETRIES = 2;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function restoreSession(): Promise<AuthResponse> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await refreshAccessToken();
+    } catch (err) {
+      if (isAuthRejection(err) || attempt >= RESTORE_RETRIES) throw err;
+      await sleep(400 * (attempt + 1));
+    }
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<UserDto | null>(null);
@@ -51,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
-    refreshAccessToken()
+    restoreSession()
       .then((res) => {
         if (isMounted) setUser(res.user);
       })

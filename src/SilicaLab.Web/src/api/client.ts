@@ -18,6 +18,11 @@ let accessToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 let refreshPromise: Promise<AuthResponse> | null = null;
 
+/** True only when the server explicitly rejected the session (401/403), not on 429/5xx/network errors. */
+export const isAuthRejection = (err: unknown) =>
+  isAxiosError(err) &&
+  (err.response?.status === 401 || err.response?.status === 403);
+
 export const getAccessToken = () => accessToken;
 export const setAccessToken = (token: string | null) => {
   accessToken = token;
@@ -72,8 +77,12 @@ export function refreshAccessToken(): Promise<AuthResponse> {
         return res.data;
       })
       .catch((err) => {
-        setAccessToken(null);
-        onUnauthorized?.();
+        // Only drop the session when the server really says it is gone.
+        // A transient failure (429, 5xx, network) must not log the user out.
+        if (isAuthRejection(err)) {
+          setAccessToken(null);
+          onUnauthorized?.();
+        }
         throw err;
       })
       .finally(() => {

@@ -26,7 +26,7 @@ public class AuthController(IAuthService authService, IHostEnvironment env) : Co
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Created("/api/auth/me", session.Response);
             },
             errors => errors.ToProblem());
@@ -42,14 +42,14 @@ public class AuthController(IAuthService authService, IHostEnvironment env) : Co
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Ok(session.Response);
             },
             errors => errors.ToProblem());
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting("refresh")]
     [HttpPost("refresh")]
     public async Task<IResult> Refresh(RefreshRequest? request = null)
     {
@@ -59,7 +59,7 @@ public class AuthController(IAuthService authService, IHostEnvironment env) : Co
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Ok(session.Response);
             },
             errors =>
@@ -94,15 +94,18 @@ public class AuthController(IAuthService authService, IHostEnvironment env) : Co
             errors => errors.ToProblem());
     }
 
-    private void SetRefreshTokenCookie(string rawToken, DateTimeOffset expiresAt)
+    private void SetRefreshTokenCookie(AuthSessionResult session)
     {
-        Response.Cookies.Append(RefreshCookieName, rawToken, new CookieOptions
+        if (session.RawRefreshToken is null || session.RefreshTokenExpiresAt is null)
+            return;
+
+        Response.Cookies.Append(RefreshCookieName, session.RawRefreshToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = !_isDevelopment,       // false in dev (HTTP), true in prod (HTTPS)
-            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict, // Lax works cross-origin in dev
+            Secure = !_isDevelopment,      
+            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict, 
             Path = "/api/auth",
-            Expires = expiresAt
+            Expires = session.RefreshTokenExpiresAt.Value
         });
     }
 

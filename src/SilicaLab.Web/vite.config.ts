@@ -4,6 +4,11 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // Production: ASP.NET serves the built SPA from its wwwroot (UseStaticFiles + MapFallbackToFile)
+    outDir: "../SilicaLab.Api/wwwroot",
+    emptyOutDir: true, // required because outDir is outside the Vite root
+  },
   server: {
     port: 5173,
     proxy: {

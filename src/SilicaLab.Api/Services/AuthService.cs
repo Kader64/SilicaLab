@@ -22,6 +22,7 @@ public class AuthService(
     IPasswordHasher<AppUser> passwordHasher,
     ITokenService tokenService) : IAuthService
 {
+    private const string RotatedReason = "Rotated";
     private const int MaxFailedAttempts = 5;
     private const int MaxActiveSessionsGlobal = 3;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
@@ -128,55 +129,65 @@ public class AuthService(
         if (!existingToken.User.IsActive)
             return Error.Forbidden("Auth.AccountDisabled", "Your account has been disabled.");
 
-        // REUSE DETECTION: Token was already revoked
         if (existingToken.RevokedAt is not null)
-        {
-            var timeSinceRevocation = now - existingToken.RevokedAt.Value;
-            if (timeSinceRevocation > ReuseDetectionGraceWindow)
-            {
-                // SECURITY EVENT: Revoke entire FamilyId
-                await RevokeFamilyAsync(existingToken.FamilyId, now, "ReuseDetected");
-                return Error.Unauthorized("Auth.TokenReuseDetected", "Security violation: token reuse detected. Please log in again.");
-            }
-
-            // Within grace window: allow but dont rotate again
-            var accessToken = tokenService.GenerateAccessToken(existingToken.User);
-            var response = new AuthResponse(accessToken.Token, accessToken.ExpiresInSeconds, MapToUserDto(existingToken.User));
-            return new AuthSessionResult(response, rawRefreshToken, existingToken.ExpiresAt);
-        }
+            return await HandleRevokedTokenAsync(existingToken, now);
 
         // NORMAL ROTATION
-        var newAccessToken = tokenService.GenerateAccessToken(existingToken.User);
         var newRefreshToken = tokenService.GenerateRefreshToken(existingToken.FamilyId); // SAME FamilyId
+        var newTokenId = Guid.CreateVersion7();
 
-        // Create new token entity first
-        var newTokenEntity = new RefreshToken
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
+        dbContext.RefreshTokens.Add(new RefreshToken
         {
-            Id = Guid.CreateVersion7(),
+            Id = newTokenId,
             UserId = existingToken.UserId,
             TokenHash = newRefreshToken.TokenHash,
             ExpiresAt = newRefreshToken.ExpiresAt,
             CreatedAt = now,
-            FamilyId = existingToken.FamilyId,
-            ReplacedByTokenId = null
-        };
-        dbContext.RefreshTokens.Add(newTokenEntity);
-
-        // Update old token
-        await dbContext.RefreshTokens
-            .Where(rt => rt.Id == existingToken.Id)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(rt => rt.RevokedAt, now)
-                .SetProperty(rt => rt.RevokedReason, "Rotated")
-                .SetProperty(rt => rt.ReplacedByTokenId, newTokenEntity.Id));
-
+            FamilyId = existingToken.FamilyId
+        });
         await dbContext.SaveChangesAsync();
 
-        // Enforce global session limit (3 across all devices/families)
-        await EnforceSessionLimitAsync(existingToken.UserId, now);
+        var claimed = await dbContext.RefreshTokens
+            .Where(rt => rt.Id == existingToken.Id && rt.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.RevokedReason, RotatedReason)
+                .SetProperty(rt => rt.ReplacedByTokenId, (Guid?)newTokenId));
 
+        if (claimed == 0)
+        {
+            await transaction.RollbackAsync();
+            dbContext.ChangeTracker.Clear();
+            return IssueAccessTokenOnly(existingToken.User);
+        }
+
+        await transaction.CommitAsync();
+
+        var newAccessToken = tokenService.GenerateAccessToken(existingToken.User);
         var authResponse = new AuthResponse(newAccessToken.Token, newAccessToken.ExpiresInSeconds, MapToUserDto(existingToken.User));
         return new AuthSessionResult(authResponse, newRefreshToken.RawToken, newRefreshToken.ExpiresAt);
+    }
+
+    private async Task<ErrorOr<AuthSessionResult>> HandleRevokedTokenAsync(RefreshToken token, DateTimeOffset now)
+    {
+        if (token.RevokedReason != RotatedReason)
+            return Error.Unauthorized("Auth.InvalidRefreshToken", "Session is invalid or has expired.");
+
+        if (now - token.RevokedAt!.Value > ReuseDetectionGraceWindow)
+        {
+            await RevokeFamilyAsync(token.FamilyId, now, "ReuseDetected");
+            return Error.Unauthorized("Auth.TokenReuseDetected", "Security violation: token reuse detected. Please log in again.");
+        }
+return IssueAccessTokenOnly(token.User);
+    }
+
+    private AuthSessionResult IssueAccessTokenOnly(AppUser user)
+    {
+        var accessToken = tokenService.GenerateAccessToken(user);
+        var response = new AuthResponse(accessToken.Token, accessToken.ExpiresInSeconds, MapToUserDto(user));
+        return new AuthSessionResult(response);
     }
 
     public async Task<ErrorOr<Success>> LogoutAsync(string? rawRefreshToken)
@@ -224,7 +235,7 @@ public class AuthService(
     {
         var now = DateTimeOffset.UtcNow;
         var accessToken = tokenService.GenerateAccessToken(user);
-        var refreshToken = tokenService.GenerateRefreshToken(); // Generates new FamilyId
+        var refreshToken = tokenService.GenerateRefreshToken();
 
         dbContext.RefreshTokens.Add(new RefreshToken
         {
