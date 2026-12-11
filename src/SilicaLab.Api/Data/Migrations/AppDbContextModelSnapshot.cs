@@ -567,8 +567,18 @@ namespace SilicaLab.Api.Data.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReplacedByTokenId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -579,6 +589,12 @@ namespace SilicaLab.Api.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("ReplacedByTokenId")
+                        .IsUnique()
+                        .HasFilter("\"ReplacedByTokenId\" IS NOT NULL");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -788,11 +804,18 @@ namespace SilicaLab.Api.Data.Migrations
 
             modelBuilder.Entity("SilicaLab.Api.Data.Entities.RefreshToken", b =>
                 {
+                    b.HasOne("SilicaLab.Api.Data.Entities.RefreshToken", "ReplacedByToken")
+                        .WithOne()
+                        .HasForeignKey("SilicaLab.Api.Data.Entities.RefreshToken", "ReplacedByTokenId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SilicaLab.Api.Data.Entities.AppUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ReplacedByToken");
 
                     b.Navigation("User");
                 });

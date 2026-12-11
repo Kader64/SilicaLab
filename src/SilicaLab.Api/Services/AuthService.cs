@@ -23,8 +23,9 @@ public class AuthService(
     ITokenService tokenService) : IAuthService
 {
     private const int MaxFailedAttempts = 5;
-    private const int MaxActiveSessions = 3;
+    private const int MaxActiveSessionsGlobal = 3;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ReuseDetectionGraceWindow = TimeSpan.FromSeconds(10);
 
     private static readonly string DummyPasswordHash = new PasswordHasher<AppUser>().HashPassword(new AppUser(), "DummyPassword#123!");
 
@@ -121,16 +122,61 @@ public class AuthService(
             .Include(rt => rt.User)
             .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash);
 
-        if (existingToken is null || existingToken.RevokedAt is not null || existingToken.ExpiresAt <= now)
+        if (existingToken is null || existingToken.ExpiresAt <= now)
             return Error.Unauthorized("Auth.InvalidRefreshToken", "Session is invalid or has expired.");
 
         if (!existingToken.User.IsActive)
             return Error.Forbidden("Auth.AccountDisabled", "Your account has been disabled.");
 
-        var accessToken = tokenService.GenerateAccessToken(existingToken.User);
-        var response = new AuthResponse(accessToken.Token, accessToken.ExpiresInSeconds, MapToUserDto(existingToken.User));
+        // REUSE DETECTION: Token was already revoked
+        if (existingToken.RevokedAt is not null)
+        {
+            var timeSinceRevocation = now - existingToken.RevokedAt.Value;
+            if (timeSinceRevocation > ReuseDetectionGraceWindow)
+            {
+                // SECURITY EVENT: Revoke entire FamilyId
+                await RevokeFamilyAsync(existingToken.FamilyId, now, "ReuseDetected");
+                return Error.Unauthorized("Auth.TokenReuseDetected", "Security violation: token reuse detected. Please log in again.");
+            }
 
-        return new AuthSessionResult(response, rawRefreshToken, existingToken.ExpiresAt);
+            // Within grace window: allow but dont rotate again
+            var accessToken = tokenService.GenerateAccessToken(existingToken.User);
+            var response = new AuthResponse(accessToken.Token, accessToken.ExpiresInSeconds, MapToUserDto(existingToken.User));
+            return new AuthSessionResult(response, rawRefreshToken, existingToken.ExpiresAt);
+        }
+
+        // NORMAL ROTATION
+        var newAccessToken = tokenService.GenerateAccessToken(existingToken.User);
+        var newRefreshToken = tokenService.GenerateRefreshToken(existingToken.FamilyId); // SAME FamilyId
+
+        // Create new token entity first
+        var newTokenEntity = new RefreshToken
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = existingToken.UserId,
+            TokenHash = newRefreshToken.TokenHash,
+            ExpiresAt = newRefreshToken.ExpiresAt,
+            CreatedAt = now,
+            FamilyId = existingToken.FamilyId,
+            ReplacedByTokenId = null
+        };
+        dbContext.RefreshTokens.Add(newTokenEntity);
+
+        // Update old token
+        await dbContext.RefreshTokens
+            .Where(rt => rt.Id == existingToken.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.RevokedReason, "Rotated")
+                .SetProperty(rt => rt.ReplacedByTokenId, newTokenEntity.Id));
+
+        await dbContext.SaveChangesAsync();
+
+        // Enforce global session limit (3 across all devices/families)
+        await EnforceSessionLimitAsync(existingToken.UserId, now);
+
+        var authResponse = new AuthResponse(newAccessToken.Token, newAccessToken.ExpiresInSeconds, MapToUserDto(existingToken.User));
+        return new AuthSessionResult(authResponse, newRefreshToken.RawToken, newRefreshToken.ExpiresAt);
     }
 
     public async Task<ErrorOr<Success>> LogoutAsync(string? rawRefreshToken)
@@ -139,19 +185,25 @@ public class AuthService(
             return Result.Success;
 
         var tokenHash = tokenService.HashToken(rawRefreshToken);
+        var now = DateTimeOffset.UtcNow;
 
         await dbContext.RefreshTokens
             .Where(rt => rt.TokenHash == tokenHash && rt.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(rt => rt.RevokedAt, DateTimeOffset.UtcNow));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.RevokedReason, "Logout"));
 
         return Result.Success;
     }
 
     public async Task<ErrorOr<Success>> LogoutAllAsync(Guid userId)
     {
+        var now = DateTimeOffset.UtcNow;
         await dbContext.RefreshTokens
             .Where(rt => rt.UserId == userId && rt.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(rt => rt.RevokedAt, DateTimeOffset.UtcNow));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.RevokedReason, "AdminRevoked"));
 
         return Result.Success;
     }
@@ -172,7 +224,7 @@ public class AuthService(
     {
         var now = DateTimeOffset.UtcNow;
         var accessToken = tokenService.GenerateAccessToken(user);
-        var refreshToken = tokenService.GenerateRefreshToken();
+        var refreshToken = tokenService.GenerateRefreshToken(); // Generates new FamilyId
 
         dbContext.RefreshTokens.Add(new RefreshToken
         {
@@ -180,11 +232,22 @@ public class AuthService(
             UserId = user.Id,
             TokenHash = refreshToken.TokenHash,
             ExpiresAt = refreshToken.ExpiresAt,
-            CreatedAt = now
+            CreatedAt = now,
+            FamilyId = refreshToken.FamilyId,
+            ReplacedByTokenId = null
         });
 
         var response = new AuthResponse(accessToken.Token, accessToken.ExpiresInSeconds, MapToUserDto(user));
         return new AuthSessionResult(response, refreshToken.RawToken, refreshToken.ExpiresAt);
+    }
+
+    private Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, string reason)
+    {
+        return dbContext.RefreshTokens
+            .Where(rt => rt.FamilyId == familyId && rt.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.RevokedReason, reason));
     }
 
     private async Task EnforceSessionLimitAsync(Guid userId, DateTimeOffset now)
@@ -194,11 +257,15 @@ public class AuthService(
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync();
 
-        var overflow = activeTokens.Count - MaxActiveSessions + 1;
+        var overflow = activeTokens.Count - MaxActiveSessionsGlobal + 1;
         if (overflow > 0)
         {
             foreach (var oldest in activeTokens.Take(overflow))
+            {
                 oldest.RevokedAt = now;
+                oldest.RevokedReason = "SessionLimitExceeded";
+            }
+            await dbContext.SaveChangesAsync();
         }
     }
 

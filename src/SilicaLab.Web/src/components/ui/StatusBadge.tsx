@@ -14,6 +14,7 @@ const variants: Record<Status, string> = {
   Disabled: "badge-danger",
 };
 
-export default function StatusBadge({ status }: { status: Status }) {
-  return <span className={cn("badge", variants[status])}>{status}</span>;
+export default function StatusBadge({ status }: { status: Status | string }) {
+  const variant = variants[status as Status] ?? "badge-neutral";
+  return <span className={cn("badge", variant)}>{status}</span>;
 }

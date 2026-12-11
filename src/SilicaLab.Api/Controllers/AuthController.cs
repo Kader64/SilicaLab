@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SilicaLab.Api.Dtos.Auth;
 using SilicaLab.Api.Extensions;
 using SilicaLab.Api.Services;
@@ -14,6 +15,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     private const string RefreshCookieName = "silicalab_refresh_token";
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<IResult> Register(RegisterRequest request)
     {
@@ -29,6 +31,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<IResult> Login(LoginRequest request)
     {
@@ -44,6 +47,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("refresh")]
     public async Task<IResult> Refresh(RefreshRequest? request = null)
     {

@@ -10,12 +10,13 @@ using SilicaLab.Api.Data.Entities;
 namespace SilicaLab.Api.Services;
 
 public record AccessTokenResult(string Token, int ExpiresInSeconds);
-public record RefreshTokenResult(string RawToken, string TokenHash, DateTimeOffset ExpiresAt);
+public record RefreshTokenResult(string RawToken, string TokenHash, DateTimeOffset ExpiresAt, Guid FamilyId);
 
 public interface ITokenService
 {
-    AccessTokenResult GenerateAccessToken(AppUser user); // JWT
-    RefreshTokenResult GenerateRefreshToken(); // Cookie
+    AccessTokenResult GenerateAccessToken(AppUser user);
+    RefreshTokenResult GenerateRefreshToken();
+    RefreshTokenResult GenerateRefreshToken(Guid familyId);
     string HashToken(string rawToken);
 }
 
@@ -51,12 +52,18 @@ public class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenService
 
     public RefreshTokenResult GenerateRefreshToken()
     {
+        return GenerateRefreshToken(Guid.CreateVersion7());
+    }
+
+    public RefreshTokenResult GenerateRefreshToken(Guid familyId)
+    {
         var rawToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
         var tokenHash = HashToken(rawToken);
         var expiresAt = DateTimeOffset.UtcNow.AddDays(_jwt.RefreshTokenDays);
 
-        return new RefreshTokenResult(rawToken, tokenHash, expiresAt);
+        return new RefreshTokenResult(rawToken, tokenHash, expiresAt, familyId);
     }
+
     public string HashToken(string rawToken)
     {
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
