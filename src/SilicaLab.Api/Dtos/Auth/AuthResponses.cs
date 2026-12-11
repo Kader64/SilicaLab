@@ -10,6 +10,6 @@ public record AuthResponse(
 
 public record AuthSessionResult(
     AuthResponse Response,
-    string RawRefreshToken,
-    DateTimeOffset RefreshTokenExpiresAt
+    string? RawRefreshToken = null,
+    DateTimeOffset? RefreshTokenExpiresAt = null
 );

@@ -11,11 +11,9 @@ interface Props {
   hint?: string;
   error?: string | null;
   className?: string;
-  /** Spread the received props onto the input, select or textarea. */
   children: (control: ControlProps) => ReactNode;
 }
 
-/** Label, control, hint and error message wired together for screen readers. */
 export default function Field({ label, hint, error, className, children }: Props) {
   const id = useId();
   const messageId = error ? `${id}-error` : hint ? `${id}-hint` : undefined;

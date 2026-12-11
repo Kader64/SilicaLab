@@ -7,7 +7,7 @@ using QuestPDF.Infrastructure;
 using SilicaLab.Api.Data;
 using SilicaLab.Api.Dtos;
 
-namespace SilicaLab.Api.Services;
+namespace SilicaLab.Api.Services.Student;
 
 public interface ICertificateService
 {
@@ -115,6 +115,7 @@ public partial class CertificateService(AppDbContext dbContext) : ICertificateSe
 
         var pdfBytes = Document.Create(container =>
         {
+            // move to different file as template.
             container.Page(page =>
             {
                 page.Size(PageSizes.A4.Landscape());

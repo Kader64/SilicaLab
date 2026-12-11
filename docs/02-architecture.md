@@ -1,6 +1,6 @@
 # SilicaLab: Architecture
 
-Status: Draft
+Status: Approved
 
 ## 1. Overview
 
@@ -24,11 +24,11 @@ Status: Draft
 
 | Mode | Database | API | Frontend |
 |---|---|---|---|
-| Development | Docker (`docker-compose.yml`) | native, `dotnet watch` | native, `npm run dev` with proxy to the API |
+| Development | Docker (`docker-compose.yml` - PostgreSQL only) | native, `dotnet watch` | native, `npm run dev` (Vite dev server with proxy to API) |
 | Production / demo | Docker | Docker | Docker (nginx: static files + `/api` proxy) |
 
 Configuration comes from environment variables (`.env` locally, never committed).
-`.env.example` documents every key.
+In production, secrets are provided via Docker secrets or environment variables.
 
 
 ## 4. Backend
@@ -49,11 +49,17 @@ HTTP request
 SilicaLab.Api/
 ├── Common/     
 ├── Controllers/
-├── Services/          
-├── Entities/
-├── Dtos/              
-├── Data/              
-├── Validators/                
+├── Services/
+│   ├── Teacher/
+│   ├── Student/
+│   └── Admin/
+├── Data/
+│   ├── Entities/
+│   ├── Configurations/
+│   ├── Migrations/
+│   └── Seeders/
+├── Dtos/
+│   └── Auth/
 ├── Program.cs
 └── appsettings.json
 ```
@@ -63,14 +69,22 @@ SilicaLab.Api/
 | Service | Responsibility |
 |---|---|
 | AuthService, TokenService | register, login, refresh with rotation and reuse detection, logout, JWT creation |
-| CourseService | CRUD, publish/unpublish validation, browsing and filtering |
-| LessonService | CRUD, reordering, video URL validation |
-| EnrollmentService | enroll, list my courses, lesson completion, progress |
-| ExamService | teacher side: manage exam settings, questions and answers, archive rules |
-| AttemptService | student side: start, save answer, submit, grading, attempt limit, expiry |
-| CertificateService | issue on pass, verify by code, revoke |
-| CertificatePdfGenerator | QuestPDF rendering from the certificate record |
-| AdminService | list and disable users, change roles, moderate courses and certificates |
+| TokenCleanupService | background job to clean expired/revoked refresh tokens |
+| TeacherCourseService | teacher side: CRUD, publish/unpublish, course validation |
+| StudentCourseService | student side: browsing published courses, filtering, details |
+| TeacherLessonService | teacher side: CRUD, reordering, video URL validation |
+| StudentLessonService | student side: view lessons, track completion |
+| EnrollmentService | enroll, list my courses, progress |
+| TeacherExamService | teacher side: manage exam settings, questions/answers, archive rules |
+| StudentExamService | student side: start/resume attempt, save answer, focus loss, submit/abandon |
+| ExamGradingService | grading logic, finalize attempt, issue certificate |
+| CertificateService | list my certificates, verify by code, generate PDF on demand |
+| AdminDashboardService | dashboard counts and recent activity |
+| AdminUserService | list users, change role, enable/disable (with safeguards) |
+| AdminCourseService | list all courses, suspend/restore |
+| AdminCertificateService | list all certificates, revoke/restore |
+| AdminCategoryService | CRUD categories |
+| AdminAuditService | query audit logs with filters |
 
 ### 4.4 Authorization
 
@@ -105,7 +119,9 @@ sequenceDiagram
 Token details (ADR-002, ADR-005):
 - Access token: JWT, 15 minutes, `Authorization: Bearer`, kept in memory only.
 - Refresh token: random value, 7 days. Only its SHA-256 hash is stored.
-  Cookie flags: `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`.
+  Cookie flags:
+  - **Production:** `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`
+  - **Development:** `HttpOnly; SameSite=Lax; Path=/api/auth` (Secure=false for HTTP localhost)
 - Every refresh rotates the token (new token issued, old one revoked and linked
   through `ReplacedByTokenId`).
 - **Reuse detection:** if a revoked token is presented outside a ~10 second grace

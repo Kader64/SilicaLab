@@ -5,7 +5,6 @@ interface Props {
   title: string;
 }
 
-/** YouTube or Vimeo player. Renders nothing when the link can't be turned into an embed. */
 export default function LessonVideo({ url, title }: Props) {
   const src = toEmbedUrl(url);
   if (!src) return null;

@@ -32,7 +32,7 @@ const teacherLinks: NavItem[] = [
   { to: "/courses", label: "Courses", icon: BookOpen },
   { to: "/my-learning", label: "My learning", icon: GraduationCap },
   { to: "/certificates", label: "Certificates", icon: Award },
-  { to: "/teacher/courses", label: "Teaching", icon: LayoutDashboard },
+  { to: "/teach/courses", label: "Teaching", icon: LayoutDashboard },
 ];
 
 const adminLinks: NavItem[] = [

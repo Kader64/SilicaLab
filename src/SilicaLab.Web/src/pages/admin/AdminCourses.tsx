@@ -1,6 +1,7 @@
-import { BookOpen, Ban, CheckCircle2 } from "lucide-react";
+import { Ban, BookOpen, CheckCircle2, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/client";
 import DataTable, { type Column } from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import FilterSelect from "../../components/ui/FilterSelect";
@@ -8,8 +9,12 @@ import PageHeader from "../../components/ui/PageHeader";
 import ReasonDialog from "../../components/ui/ReasonDialog";
 import SearchInput from "../../components/ui/SearchInput";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { courses as initialCourses } from "../../mocks/data";
-import type { Course } from "../../types";
+import {
+  useAdminCourses,
+  useRestoreCourse,
+  useSuspendCourse,
+} from "../../queries/admin.query";
+import type { AdminCourseDto } from "../../types/admin";
 
 const statusOptions = [
   { value: "all", label: "All statuses" },
@@ -20,29 +25,29 @@ const statusOptions = [
 ];
 
 export default function AdminCourses() {
-  const [items, setItems] = useState(initialCourses);
+  const { data: items = [], isLoading, isError, error } = useAdminCourses();
+  const suspendMutation = useSuspendCourse();
+  const restoreMutation = useRestoreCourse();
+
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const [target, setTarget] = useState<Course | null>(null);
+  const [target, setTarget] = useState<AdminCourseDto | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter(
-      (c) => (status === "all" || c.status === status) && (!q || c.title.toLowerCase().includes(q) || c.teacher.toLowerCase().includes(q)),
+      (c) =>
+        (status === "all" || c.status === status) &&
+        (!q ||
+          c.title.toLowerCase().includes(q) ||
+          c.teacher.toLowerCase().includes(q)),
     );
   }, [items, query, status]);
 
-  // TODO API: PUT /api/admin/courses/{id}/suspend with { reason }, PUT /api/admin/courses/{id}/restore
-  function suspend(reason: string) {
-    if (target) setItems((prev) => prev.map((c) => (c.id === target.id ? { ...c, status: "Suspended" as const, suspensionReason: reason } : c)));
-    setTarget(null);
-  }
+  const isMutating = suspendMutation.isPending || restoreMutation.isPending;
+  const mutationError = suspendMutation.error ?? restoreMutation.error;
 
-  function restore(id: string) {
-    setItems((prev) => prev.map((c) => (c.id === id ? { ...c, status: "Unpublished" as const, suspensionReason: undefined } : c)));
-  }
-
-  const columns: Column<Course>[] = [
+  const columns: Column<AdminCourseDto>[] = [
     {
       header: "Course",
       cell: (c) => (
@@ -54,7 +59,7 @@ export default function AdminCourses() {
     },
     { header: "Teacher", cell: (c) => c.teacher },
     { header: "Status", cell: (c) => <StatusBadge status={c.status} /> },
-    { header: "Students", cell: (c) => c.students },
+    { header: "Students", cell: (c) => c.studentsCount },
     {
       header: "Actions",
       hideHeader: true,
@@ -64,12 +69,28 @@ export default function AdminCourses() {
           <Link to={`/courses/${c.id}`} className="btn btn-secondary btn-sm">
             View
           </Link>
+          <Link
+            to={`/teach/courses/${c.id}`}
+            className="btn btn-secondary btn-sm inline-flex items-center gap-1"
+          >
+            <Pencil size={14} aria-hidden="true" /> Edit
+          </Link>
           {c.status === "Suspended" ? (
-            <button type="button" className="btn btn-outline-success btn-sm w-28" onClick={() => restore(c.id)}>
+            <button
+              type="button"
+              className="btn btn-outline-success btn-sm w-28"
+              disabled={isMutating}
+              onClick={() => restoreMutation.mutate(c.id)}
+            >
               <CheckCircle2 size={14} /> Restore
             </button>
           ) : (
-            <button type="button" className="btn btn-outline-danger btn-sm w-28" onClick={() => setTarget(c)}>
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm w-28"
+              disabled={isMutating}
+              onClick={() => setTarget(c)}
+            >
               <Ban size={14} /> Suspend
             </button>
           )}
@@ -80,19 +101,51 @@ export default function AdminCourses() {
 
   return (
     <>
-      <PageHeader title="Courses" description="Review and moderate every course on the platform." />
+      <PageHeader
+        title="Courses"
+        description="Review, edit, and moderate every course on the platform."
+      />
+
+      {mutationError && (
+        <p role="alert" className="alert alert-danger mb-6">
+          {getApiErrorMessage(mutationError)}
+        </p>
+      )}
 
       <div className="toolbar">
-        <SearchInput value={query} onChange={setQuery} placeholder="Search by title or teacher..." />
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={statusOptions} />
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Search by title or teacher..."
+        />
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={statusOptions}
+        />
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(c) => c.id}
-        empty={<EmptyState icon={BookOpen} title="No courses found" description="Try a different search or status." />}
-      />
+      {isLoading ? (
+        <div className="h-64 animate-pulse rounded-lg bg-surface-muted" />
+      ) : isError ? (
+        <p role="alert" className="alert alert-danger">
+          {getApiErrorMessage(error, "Failed to load courses.")}
+        </p>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(c) => c.id}
+          empty={
+            <EmptyState
+              icon={BookOpen}
+              title="No courses found"
+              description="Try a different search or status."
+            />
+          }
+        />
+      )}
 
       <ReasonDialog
         open={target !== null}
@@ -100,7 +153,12 @@ export default function AdminCourses() {
         description={`"${target?.title}" is hidden from students and its teacher is notified.`}
         confirmLabel="Suspend course"
         onClose={() => setTarget(null)}
-        onConfirm={suspend}
+        onConfirm={(reason) => {
+          if (target) {
+            suspendMutation.mutate({ id: target.id, reason });
+          }
+          setTarget(null);
+        }}
       />
     </>
   );

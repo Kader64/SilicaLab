@@ -1,11 +1,9 @@
 import { Plus, Trash2 } from "lucide-react";
-import { uid } from "../../lib/uid";
 
 export interface EditorQuestion {
   id: string;
   text: string;
   answers: { id: string; text: string }[];
-  /** Index in `answers`. */
   correct: number;
 }
 
@@ -27,7 +25,7 @@ export default function QuestionEditor({ question, index, onChange, onDelete }: 
   }
 
   function addAnswer() {
-    onChange({ ...question, answers: [...answers, { id: uid(), text: "" }] });
+    onChange({ ...question, answers: [...answers, { id: crypto.randomUUID(), text: "" }] });
   }
 
   function removeAnswer(position: number) {

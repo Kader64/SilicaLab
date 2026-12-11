@@ -1,8 +1,8 @@
 import { ChevronDown, ImageIcon } from "lucide-react";
 import { useState } from "react";
-import { COVER_GRADIENTS, COVER_ICONS, gradientCss } from "../../lib/cover";
 import { cn } from "../../lib/cn";
-import type { CourseCoverData, CoverType } from "../../types";
+import { COVER_GRADIENTS, COVER_ICONS, gradientCss } from "../../lib/cover";
+import type { CourseCoverData, CoverType } from "../../types/courses";
 import Field from "../ui/Field";
 import SegmentedControl from "../ui/SegmentedControl";
 import CourseCover from "./CourseCover";
@@ -24,7 +24,6 @@ export default function CoverPicker({ cover, onChange }: Props) {
 
   const imageUrl = cover.thumbnailUrl?.trim();
   const coverOk = cover.coverType === "Gradient" || !!imageUrl;
-  // A section with a problem can't stay collapsed.
   const expanded = open || !coverOk;
 
   const gradientLabel = COVER_GRADIENTS.find(
@@ -65,6 +64,7 @@ export default function CoverPicker({ cover, onChange }: Props) {
           {expanded ? "Hide" : "Change"}
           <ChevronDown
             size={16}
+            aria-hidden="true"
             className={cn("transition-transform", expanded && "rotate-180")}
           />
         </button>
@@ -151,6 +151,8 @@ export default function CoverPicker({ cover, onChange }: Props) {
                     type="url"
                     className="input"
                     placeholder="https://..."
+                    maxLength={500}
+                    required
                     value={cover.thumbnailUrl ?? ""}
                     onChange={(e) => update({ thumbnailUrl: e.target.value })}
                   />

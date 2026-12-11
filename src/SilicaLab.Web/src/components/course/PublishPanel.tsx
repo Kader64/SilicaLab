@@ -1,5 +1,5 @@
 import { CheckCircle2, XCircle } from "lucide-react";
-import type { CourseStatus } from "../../types";
+import type { CourseStatus } from "../../types/courses";
 import StatusBadge from "../ui/StatusBadge";
 
 export interface ChecklistItem {
@@ -10,9 +10,13 @@ export interface ChecklistItem {
 interface Props {
   status: CourseStatus;
   checklist: ChecklistItem[];
-  suspensionReason?: string;
+  suspensionReason?: string | null;
   /** Id of the <form> that Save changes submits. */
   formId: string;
+  isSaving?: boolean;
+  isPublishing?: boolean;
+  onPublish?: () => void;
+  onUnpublish?: () => void;
 }
 
 export default function PublishPanel({
@@ -20,6 +24,10 @@ export default function PublishPanel({
   checklist,
   suspensionReason,
   formId,
+  isSaving = false,
+  isPublishing = false,
+  onPublish,
+  onUnpublish,
 }: Props) {
   const canPublish = checklist.every((item) => item.ok);
 
@@ -66,22 +74,28 @@ export default function PublishPanel({
         <button
           type="submit"
           form={formId}
+          disabled={isSaving || isPublishing}
           className="btn btn-primary w-full"
         >
-          Save changes
+          {isSaving ? "Saving..." : "Save changes"}
         </button>
-        {/* Published courses show "Unpublish course" (btn-secondary) instead. */}
         {status === "Published" ? (
-          <button type="button" className="btn btn-secondary w-full">
-            Unpublish course
+          <button
+            type="button"
+            disabled={isSaving || isPublishing}
+            onClick={onUnpublish}
+            className="btn btn-secondary w-full"
+          >
+            {isPublishing ? "Updating..." : "Unpublish course"}
           </button>
         ) : (
           <button
             type="button"
+            disabled={!canPublish || isSaving || isPublishing}
+            onClick={onPublish}
             className="btn btn-primary w-full"
-            disabled={!canPublish}
           >
-            Publish course
+            {isPublishing ? "Publishing..." : "Publish course"}
           </button>
         )}
       </div>

@@ -1,10 +1,10 @@
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { pluralize } from "../../lib/format";
-import type { Category } from "../../types";
+import type { AdminCategoryDto } from "../../types/admin";
 
 interface Props {
-  category: Category;
+  category: AdminCategoryDto;
   onRename: (name: string) => void;
   onDelete: () => void;
 }
@@ -12,11 +12,11 @@ interface Props {
 export default function CategoryRow({ category, onRename, onDelete }: Props) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
-  const inUse = category.courses > 0;
+  const inUse = category.coursesCount > 0;
 
   function save() {
     const trimmed = name.trim();
-    if (trimmed) onRename(trimmed);
+    if (trimmed && trimmed !== category.name) onRename(trimmed);
     setEditing(false);
   }
 
@@ -47,7 +47,12 @@ export default function CategoryRow({ category, onRename, onDelete }: Props) {
           <button type="submit" className="icon-btn" aria-label="Save name">
             <Check size={18} />
           </button>
-          <button type="button" className="icon-btn" aria-label="Cancel renaming" onClick={cancel}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Cancel renaming"
+            onClick={cancel}
+          >
             <X size={18} />
           </button>
         </form>
@@ -59,12 +64,16 @@ export default function CategoryRow({ category, onRename, onDelete }: Props) {
     <li className="flex items-center gap-3 py-3">
       <span className="flex-1 font-semibold text-ink">{category.name}</span>
       <span className="text-sm text-muted">
-        {category.courses} {pluralize(category.courses, "course")}
+        {category.coursesCount} {pluralize(category.coursesCount, "course")}
       </span>
-      <button type="button" className="icon-btn" aria-label={`Rename ${category.name}`} onClick={() => setEditing(true)}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={`Rename ${category.name}`}
+        onClick={() => setEditing(true)}
+      >
         <Pencil size={16} />
       </button>
-      {/* Delete is blocked while the category is in use */}
       <button
         type="button"
         className="icon-btn icon-btn-danger"

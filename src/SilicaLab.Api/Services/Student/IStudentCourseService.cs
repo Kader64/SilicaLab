@@ -4,16 +4,16 @@ using SilicaLab.Api.Data;
 using SilicaLab.Api.Data.Entities;
 using SilicaLab.Api.Dtos;
 
-namespace SilicaLab.Api.Services;
+namespace SilicaLab.Api.Services.Student;
 
-public interface ICourseService
+public interface IStudentCourseService
 {
     Task<ErrorOr<List<CategoryDto>>> GetCategoriesAsync();
     Task<ErrorOr<PagedResponse<CourseSummaryDto>>> GetPublishedCoursesAsync(CourseQueryParams query);
     Task<ErrorOr<CourseDetailDto>> GetCourseByIdAsync(Guid courseId, Guid? currentUserId, bool isAdmin);
 }
 
-public class CourseService(AppDbContext dbContext) : ICourseService
+public class StudentCourseService(AppDbContext dbContext) : IStudentCourseService
 {
     private const int MinPageSize = 1;
     private const int MaxPageSize = 50;

@@ -9,6 +9,7 @@ import {
   Clock,
   Lock,
   PlayCircle,
+  Settings,
   User,
   Users,
 } from "lucide-react";
@@ -44,7 +45,7 @@ export default function CourseDetails() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl animate-pulse space-y-6">
+      <div className="mx-auto max-w-5xl animate-pulse space-y-8 pb-16">
         <div className="h-5 w-48 rounded bg-line" />
         <div className="h-44 w-full rounded-lg bg-line" />
         <div className="h-24 w-full rounded-lg bg-line" />
@@ -71,6 +72,10 @@ export default function CourseDetails() {
     return <CourseNotFound />;
   }
 
+  const isAdmin = user?.role === "Admin";
+  const isOwner = user?.id === course.teacherId;
+  const canManageCourse = isOwner || isAdmin;
+
   const progress = course.studentProgress;
   const isEnrolled = progress !== null;
   const totalLessons = course.lessons.length;
@@ -83,10 +88,11 @@ export default function CourseDetails() {
     course.lessons.find((l) => !completedIds.has(l.id)) ?? course.lessons[0];
 
   const lessonPath = (lessonId: string) =>
-    `/learn/${course.id}?lesson=${lessonId}`;
+    canManageCourse
+      ? `/teach/courses/${course.id}/lessons/${lessonId}`
+      : `/learn/${course.id}?lesson=${lessonId}`;
 
   const canEnroll = user?.role === "Student" || user?.role === "Teacher";
-  const isOwner = user?.id === course.teacherId;
 
   const handleEnrollClick = () => {
     if (!user) {
@@ -113,14 +119,14 @@ export default function CourseDetails() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl pb-12">
+    <div className="mx-auto max-w-5xl pb-16">
       <Breadcrumbs
         items={[{ label: "Courses", to: "/courses" }, { label: course.title }]}
       />
 
       {course.status !== "Published" && (
         <div
-          className={`mt-5 flex items-start gap-3 ${
+          className={`mt-6 flex items-start gap-3 ${
             course.status === "Suspended"
               ? "alert alert-danger"
               : "alert alert-warning"
@@ -158,11 +164,11 @@ export default function CourseDetails() {
           )}
         </div>
 
-        <p className="mt-3 wrap-break-word text-base leading-relaxed text-body sm:text-lg">
+        <p className="mt-3 max-w-3xl wrap-break-word text-base leading-relaxed text-body sm:text-lg">
           {course.description}
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-body">
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-body">
           <span className="flex items-center gap-1.5">
             <User size={16} aria-hidden="true" className="text-muted" />
             Instructor:{" "}
@@ -189,27 +195,25 @@ export default function CourseDetails() {
         <div className="mt-6">
           {isEnrolled ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              {progress.hasPassedExam && progress.certificateCode ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  {nextLesson && (
+              {progress.hasPassedExam && progress.certificateCode
+                ? nextLesson && (
                     <Link
                       to={lessonPath(nextLesson.id)}
                       className="btn btn-primary btn-lg"
                     >
                       Review lessons
                     </Link>
+                  )
+                : nextLesson && (
+                    <Link
+                      to={lessonPath(nextLesson.id)}
+                      className="btn btn-primary btn-lg"
+                    >
+                      {doneLessons === 0
+                        ? "Start learning"
+                        : "Continue learning"}
+                    </Link>
                   )}
-                </div>
-              ) : (
-                nextLesson && (
-                  <Link
-                    to={lessonPath(nextLesson.id)}
-                    className="btn btn-primary btn-lg"
-                  >
-                    {doneLessons === 0 ? "Start learning" : "Continue learning"}
-                  </Link>
-                )
-              )}
 
               <div className="w-full max-w-xs">
                 <ProgressBar
@@ -220,47 +224,42 @@ export default function CourseDetails() {
               </div>
             </div>
           ) : (
-            <div>
+            <div className="flex flex-col items-start gap-2.5">
               {enrollMutation.isError && (
-                <p className="alert alert-danger mb-3 max-w-md">
+                <p className="alert alert-danger mb-1 max-w-md">
                   {getApiErrorMessage(enrollMutation.error)}
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-4">
-                {isOwner ? (
-                  <Link
-                    to={`/teach/courses/${course.id}`}
-                    className="btn btn-primary btn-lg"
-                  >
-                    Manage your course
-                  </Link>
-                ) : !user || canEnroll ? (
-                  <button
-                    type="button"
-                    disabled={enrollMutation.isPending}
-                    className="btn btn-primary btn-lg"
-                    onClick={handleEnrollClick}
-                  >
-                    {enrollMutation.isPending ? "Enrolling..." : "Enroll now"}
-                  </button>
-                ) : (
-                  <p className="text-sm text-muted">
-                    Admin accounts cannot enroll in courses.
-                  </p>
-                )}
+              {canManageCourse ? (
+                <Link
+                  to={`/teach/courses/${course.id}`}
+                  className="btn btn-primary btn-lg inline-flex items-center gap-2"
+                >
+                  <Settings size={18} aria-hidden="true" />
+                  {isOwner ? "Manage your course" : "Manage course"}
+                </Link>
+              ) : !user || canEnroll ? (
+                <button
+                  type="button"
+                  disabled={enrollMutation.isPending}
+                  className="btn btn-primary btn-lg"
+                  onClick={handleEnrollClick}
+                >
+                  {enrollMutation.isPending ? "Enrolling..." : "Enroll now"}
+                </button>
+              ) : null}
 
-                <span className="flex items-center gap-1.5 text-sm text-body">
-                  <Users size={15} aria-hidden="true" className="text-muted" />
-                  <span>
-                    <strong className="font-semibold text-ink">
-                      {course.enrolledStudentsCount.toLocaleString()}
-                    </strong>{" "}
-                    {pluralize(course.enrolledStudentsCount, "student")} already
-                    enrolled
-                  </span>
+              <span className="flex items-center gap-1.5 text-sm text-body">
+                <Users size={15} aria-hidden="true" className="text-muted" />
+                <span>
+                  <strong className="font-semibold text-ink">
+                    {course.enrolledStudentsCount.toLocaleString()}
+                  </strong>{" "}
+                  {pluralize(course.enrolledStudentsCount, "student")} already
+                  enrolled
                 </span>
-              </div>
+              </span>
             </div>
           )}
         </div>
@@ -269,7 +268,7 @@ export default function CourseDetails() {
       {/* 4-COLUMN HIGHLIGHTS BAR */}
       <section
         aria-label="Course highlights"
-        className="card mt-6 grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+        className="mt-8 grid overflow-hidden rounded-xl border border-line bg-surface divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
       >
         <div className="p-5">
           <div className="flex items-center gap-2 font-bold text-ink">
@@ -282,7 +281,7 @@ export default function CourseDetails() {
               {totalLessons} {pluralize(totalLessons, "lesson")}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             Structured step-by-step lessons with practical examples
           </p>
         </div>
@@ -296,7 +295,7 @@ export default function CourseDetails() {
             />
             <span>{course.level} level</span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             {levelSubtitles[course.level] ?? "Structured curriculum"}
           </p>
         </div>
@@ -308,7 +307,7 @@ export default function CourseDetails() {
               {course.exam ? "Verified certificate" : "Self-paced access"}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             {course.exam
               ? `Pass with ${course.exam.passMarkPercent}% to earn a shareable PDF certificate`
               : "Complete all lessons at your own pace"}
@@ -320,14 +319,14 @@ export default function CourseDetails() {
             <Clock size={18} aria-hidden="true" className="text-accent-dark" />
             <span>Flexible schedule</span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             Learn anytime, anywhere with lifetime progress tracking
           </p>
         </div>
       </section>
 
       {/* COURSE CONTENT + MATCHING FINAL EXAM ROW */}
-      <section id="course-content" className="mt-6">
+      <section id="course-content" className="mt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">Course content</h2>
           <p className="text-sm text-muted">
@@ -336,7 +335,7 @@ export default function CourseDetails() {
           </p>
         </div>
 
-        <ol className="card mt-4 divide-y divide-line">
+        <ol className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
           {course.lessons.map((lesson) => {
             const isLessonCompleted = completedIds.has(lesson.id);
 
@@ -350,7 +349,7 @@ export default function CourseDetails() {
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  {isEnrolled ? (
+                  {isEnrolled || canManageCourse ? (
                     <Link
                       to={lessonPath(lesson.id)}
                       className="text-base font-semibold text-ink hover:text-accent-dark"
@@ -386,16 +385,25 @@ export default function CourseDetails() {
           {course.exam && (
             <li
               id="final-exam"
-              className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-page"
+              className="flex items-center gap-4 bg-page/50 px-5 py-4 transition-colors hover:bg-page"
             >
               <span className="flex w-6 items-center text-accent-dark">
                 <ClipboardCheck size={18} aria-hidden="true" />
               </span>
 
               <div className="min-w-0 flex-1">
-                <span className="text-base font-semibold text-ink">
-                  Final exam
-                </span>
+                {canManageCourse ? (
+                  <Link
+                    to={`/teach/courses/${course.id}/exam`}
+                    className="text-base font-semibold text-ink hover:text-accent-dark"
+                  >
+                    Final exam
+                  </Link>
+                ) : (
+                  <span className="text-base font-semibold text-ink">
+                    Final exam
+                  </span>
+                )}
                 <span className="ml-2.5 text-sm text-muted">
                   {course.exam.questionCount}{" "}
                   {pluralize(course.exam.questionCount, "question")} • Pass mark{" "}
@@ -410,17 +418,20 @@ export default function CourseDetails() {
               </div>
 
               <div className="flex shrink-0 items-center gap-3 text-sm text-muted">
-                {progress?.hasPassedExam ? (
-                  <>
-                    <span className="flex items-center gap-1 font-medium text-accent-dark">
-                      <CheckCircle2 size={16} aria-hidden="true" />
-                      Passed
-                    </span>
-                  </>
-                ) : progress?.isExamUnlocked ? (
-                  <span className="font-medium text-accent-dark">
-                    Unlocked
+                {canManageCourse ? (
+                  <Link
+                    to={`/teach/courses/${course.id}/exam`}
+                    className="font-medium text-accent-dark hover:underline"
+                  >
+                    Edit exam
+                  </Link>
+                ) : progress?.hasPassedExam ? (
+                  <span className="flex items-center gap-1 font-medium text-accent-dark">
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    Passed
                   </span>
+                ) : progress?.isExamUnlocked ? (
+                  <span className="font-medium text-accent-dark">Unlocked</span>
                 ) : (
                   <span className="flex items-center gap-1.5">
                     <Lock size={14} aria-hidden="true" />

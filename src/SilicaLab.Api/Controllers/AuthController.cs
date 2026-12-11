@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 using SilicaLab.Api.Dtos.Auth;
 using SilicaLab.Api.Extensions;
 using SilicaLab.Api.Services;
@@ -9,11 +11,13 @@ namespace SilicaLab.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, IHostEnvironment env) : ControllerBase
 {
     private const string RefreshCookieName = "silicalab_refresh_token";
+    private readonly bool _isDevelopment = env.IsDevelopment();
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<IResult> Register(RegisterRequest request)
     {
@@ -22,13 +26,14 @@ public class AuthController(IAuthService authService) : ControllerBase
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Created("/api/auth/me", session.Response);
             },
             errors => errors.ToProblem());
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<IResult> Login(LoginRequest request)
     {
@@ -37,13 +42,14 @@ public class AuthController(IAuthService authService) : ControllerBase
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Ok(session.Response);
             },
             errors => errors.ToProblem());
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("refresh")]
     [HttpPost("refresh")]
     public async Task<IResult> Refresh(RefreshRequest? request = null)
     {
@@ -53,7 +59,7 @@ public class AuthController(IAuthService authService) : ControllerBase
         return result.Match(
             session =>
             {
-                SetRefreshTokenCookie(session.RawRefreshToken, session.RefreshTokenExpiresAt);
+                SetRefreshTokenCookie(session);
                 return Results.Ok(session.Response);
             },
             errors =>
@@ -88,15 +94,18 @@ public class AuthController(IAuthService authService) : ControllerBase
             errors => errors.ToProblem());
     }
 
-    private void SetRefreshTokenCookie(string rawToken, DateTimeOffset expiresAt)
+    private void SetRefreshTokenCookie(AuthSessionResult session)
     {
-        Response.Cookies.Append(RefreshCookieName, rawToken, new CookieOptions
+        if (session.RawRefreshToken is null || session.RefreshTokenExpiresAt is null)
+            return;
+
+        Response.Cookies.Append(RefreshCookieName, session.RawRefreshToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = !_isDevelopment,      
+            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict, 
             Path = "/api/auth",
-            Expires = expiresAt
+            Expires = session.RefreshTokenExpiresAt.Value
         });
     }
 
@@ -105,8 +114,8 @@ public class AuthController(IAuthService authService) : ControllerBase
         Response.Cookies.Delete(RefreshCookieName, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = !_isDevelopment,
+            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict,
             Path = "/api/auth"
         });
     }

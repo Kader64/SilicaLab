@@ -1,5 +1,6 @@
 import { Ban, CheckCircle2, Users as UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { getApiErrorMessage } from "../../api/client";
 import RoleDialog from "../../components/admin/RoleDialog";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import DataTable, { type Column } from "../../components/ui/DataTable";
@@ -8,8 +9,13 @@ import FilterSelect from "../../components/ui/FilterSelect";
 import PageHeader from "../../components/ui/PageHeader";
 import SearchInput from "../../components/ui/SearchInput";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { users as initialUsers } from "../../mocks/data";
-import type { User, UserRole } from "../../types";
+import {
+  useAdminUsers,
+  useChangeUserRole,
+  useSetUserActive,
+} from "../../queries/admin.query";
+import type { AdminUserDto } from "../../types/admin";
+import type { UserRole } from "../../types/auth";
 
 const roleOptions = [
   { value: "all", label: "All roles" },
@@ -19,14 +25,14 @@ const roleOptions = [
 ];
 
 export default function Users() {
-  const [items, setItems] = useState(initialUsers);
+  const { data: items = [], isLoading, isError, error } = useAdminUsers();
+  const changeRoleMutation = useChangeUserRole();
+  const setActiveMutation = useSetUserActive();
+
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
-  const [roleTarget, setRoleTarget] = useState<User | null>(null);
-  const [disableTarget, setDisableTarget] = useState<User | null>(null);
-
-  const update = (id: string, patch: Partial<User>) =>
-    setItems((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+  const [roleTarget, setRoleTarget] = useState<AdminUserDto | null>(null);
+  const [disableTarget, setDisableTarget] = useState<AdminUserDto | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -34,18 +40,21 @@ export default function Users() {
       (u) =>
         (role === "all" || u.role === role) &&
         (!q ||
-          u.name.toLowerCase().includes(q) ||
+          u.fullName.toLowerCase().includes(q) ||
           u.email.toLowerCase().includes(q)),
     );
   }, [items, query, role]);
 
-  // TODO API: GET /api/admin/users, PUT /api/admin/users/{id}/role, PUT /api/admin/users/{id}/active
-  const columns: Column<User>[] = [
+  const isMutating =
+    changeRoleMutation.isPending || setActiveMutation.isPending;
+  const mutationError = changeRoleMutation.error ?? setActiveMutation.error;
+
+  const columns: Column<AdminUserDto>[] = [
     {
       header: "User",
       cell: (u) => (
         <>
-          <p className="font-semibold text-ink">{u.name}</p>
+          <p className="font-semibold text-ink">{u.fullName}</p>
           <p className="text-xs text-muted">{u.email}</p>
         </>
       ),
@@ -53,10 +62,10 @@ export default function Users() {
     { header: "Role", cell: (u) => u.role },
     {
       header: "Status",
-      cell: (u) => <StatusBadge status={u.active ? "Active" : "Disabled"} />,
+      cell: (u) => <StatusBadge status={u.isActive ? "Active" : "Disabled"} />,
     },
-    { header: "Courses", cell: (u) => u.courses },
-    { header: "Certificates", cell: (u) => u.certificates },
+    { header: "Courses", cell: (u) => u.coursesCount },
+    { header: "Certificates", cell: (u) => u.certificatesCount },
     {
       header: "Actions",
       hideHeader: true,
@@ -67,14 +76,16 @@ export default function Users() {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
+              disabled={isMutating}
               onClick={() => setRoleTarget(u)}
             >
               Change role
             </button>
-            {u.active ? (
+            {u.isActive ? (
               <button
                 type="button"
                 className="btn btn-outline-danger btn-sm w-28"
+                disabled={isMutating}
                 onClick={() => setDisableTarget(u)}
               >
                 <Ban size={14} /> Disable
@@ -83,7 +94,10 @@ export default function Users() {
               <button
                 type="button"
                 className="btn btn-outline-success btn-sm w-28"
-                onClick={() => update(u.id, { active: true })}
+                disabled={isMutating}
+                onClick={() =>
+                  setActiveMutation.mutate({ id: u.id, isActive: true })
+                }
               >
                 <CheckCircle2 size={14} /> Enable
               </button>
@@ -96,6 +110,12 @@ export default function Users() {
   return (
     <>
       <PageHeader title="Users" description="Manage roles and access." />
+
+      {mutationError && (
+        <p role="alert" className="alert alert-danger mb-6">
+          {getApiErrorMessage(mutationError)}
+        </p>
+      )}
 
       <div className="toolbar">
         <SearchInput
@@ -111,24 +131,34 @@ export default function Users() {
         />
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(u) => u.id}
-        empty={
-          <EmptyState
-            icon={UsersIcon}
-            title="No users found"
-            description="Try a different search or role."
-          />
-        }
-      />
+      {isLoading ? (
+        <div className="h-64 animate-pulse rounded-lg bg-surface-muted" />
+      ) : isError ? (
+        <p role="alert" className="alert alert-danger">
+          {getApiErrorMessage(error, "Failed to load users.")}
+        </p>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(u) => u.id}
+          empty={
+            <EmptyState
+              icon={UsersIcon}
+              title="No users found"
+              description="Try a different search or role."
+            />
+          }
+        />
+      )}
 
       <RoleDialog
         user={roleTarget}
         onClose={() => setRoleTarget(null)}
         onConfirm={(newRole: UserRole) => {
-          if (roleTarget) update(roleTarget.id, { role: newRole });
+          if (roleTarget) {
+            changeRoleMutation.mutate({ id: roleTarget.id, role: newRole });
+          }
           setRoleTarget(null);
         }}
       />
@@ -140,13 +170,15 @@ export default function Users() {
         confirmLabel="Disable account"
         onCancel={() => setDisableTarget(null)}
         onConfirm={() => {
-          if (disableTarget) update(disableTarget.id, { active: false });
+          if (disableTarget) {
+            setActiveMutation.mutate({ id: disableTarget.id, isActive: false });
+          }
           setDisableTarget(null);
         }}
       >
         <p>
-          <strong className="text-ink">{disableTarget?.name}</strong> will not
-          be able to log in until the account is enabled again.
+          <strong className="text-ink">{disableTarget?.fullName}</strong> will
+          not be able to log in until the account is enabled again.
         </p>
       </ConfirmDialog>
     </>

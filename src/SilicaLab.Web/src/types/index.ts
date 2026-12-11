@@ -1,5 +1,7 @@
 import type { CourseLevel, CourseStatus, CoverType } from "./courses";
 
+export type { CourseStatus };
+
 export interface CourseCoverData {
   coverType: CoverType;
   coverGradient: string;
@@ -33,7 +35,6 @@ export interface Lesson {
   title: string;
   duration: string;
   completed: boolean;
-  /** Null = text-only lessons. */
   videoUrl: string | null;
 }
 
