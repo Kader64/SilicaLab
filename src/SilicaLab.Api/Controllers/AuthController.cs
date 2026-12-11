@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 using SilicaLab.Api.Dtos.Auth;
 using SilicaLab.Api.Extensions;
 using SilicaLab.Api.Services;
@@ -10,9 +11,10 @@ namespace SilicaLab.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, IHostEnvironment env) : ControllerBase
 {
     private const string RefreshCookieName = "silicalab_refresh_token";
+    private readonly bool _isDevelopment = env.IsDevelopment();
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -97,8 +99,8 @@ public class AuthController(IAuthService authService) : ControllerBase
         Response.Cookies.Append(RefreshCookieName, rawToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = !_isDevelopment,       // false in dev (HTTP), true in prod (HTTPS)
+            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict, // Lax works cross-origin in dev
             Path = "/api/auth",
             Expires = expiresAt
         });
@@ -109,8 +111,8 @@ public class AuthController(IAuthService authService) : ControllerBase
         Response.Cookies.Delete(RefreshCookieName, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = !_isDevelopment,
+            SameSite = _isDevelopment ? SameSiteMode.Lax : SameSiteMode.Strict,
             Path = "/api/auth"
         });
     }
