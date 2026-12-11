@@ -1,6 +1,6 @@
 # SilicaLab: Requirements
 
-Status: Draft
+Status: Approved
 
 ## 1. Overview
 SilicaLab is a platform where teachers publish courses, students learn from them,

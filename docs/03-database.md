@@ -1,6 +1,6 @@
 # SilicaLab: Database design
 
-Status: Draft
+Status: Approved
 Database: PostgreSQL
 ORM: EF Core (Npgsql), code-first with migrations (see ADR-004)
 

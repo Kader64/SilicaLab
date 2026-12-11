@@ -1,6 +1,6 @@
 # SilicaLab: Architecture
 
-Status: Draft
+Status: Approved
 
 ## 1. Overview
 
