@@ -5,47 +5,12 @@ A learning platform where **teachers** publish courses, **students** learn from 
 
 ## Features
 
-### Authentication & Authorization
-- **Roles:** Student, Teacher, Admin (with role-based authorization policies)
-- **JWT Authentication:** Short-lived access tokens (15 min) + rotating refresh tokens (7 days, stored as SHA-256 hash)
-- **Security:** Refresh tokens in httpOnly cookies, account lockout after 5 failed attempts, token reuse detection
-- **Policies:** `CanLearn` (Student + Teacher), `CanTeach` (Teacher), `AdminOnly` (Admin)
-
-### Course Management (Teacher)
-- Create, edit, reorder lessons with Markdown content and optional YouTube/Vimeo video links
-- Course cover: gradient (from fixed palette + icon) or external image URL
-- Course lifecycle: Draft → Published → Unpublished / Suspended (by teacher or admin)
-- Publish validation: requires at least one lesson and a valid exam
-
-### Learning (Student)
-- Browse and filter published courses by category, level, search
-- Enroll in courses, track lesson completion progress
-- Lessons unlock sequentially; exam unlocks after all lessons completed
-
-### Exams
-- Single-choice questions (2–6 answers, exactly one correct)
-- Server-side grading; correct answers never exposed to client
-- Configurable: pass mark (default 70%), max attempts (default unlimited), time limit, max focus losses (default 3)
-- Question & answer order shuffled per attempt (deterministic via seed)
-- Focus loss tracking (tab/window switches); exceeding limit cancels attempt
-- Time limit enforced server-side; expired attempts auto-submitted
-- Results show only: score (%), pass/fail, pass mark — no per-question feedback
-
-### Certificates
-- Issued automatically on first passing attempt (one per student per course)
-- PDF generated on-demand with QuestPDF (no file storage)
-- Unique verification code (e.g., `LH-7K2M-9QXD`, cryptographically random)
-- Snapshot rule: student name, course title, teacher name frozen at issue time
-- Public verification endpoint: `GET /api/certificates/verify/{code}` (no login, rate-limited)
-- Admin can revoke/restore certificates with required reason
-
-### Admin Panel
-- **Users:** List, search, filter by role/status; enable/disable accounts; change roles (with safeguards: cannot demote teacher with courses, cannot self-disable)
-- **Courses:** View all courses in any status; suspend/restore with reason
-- **Certificates:** Search by code or student name; revoke/restore
-- **Categories:** CRUD with deletion blocked if courses use the category
-- **Dashboard:** Counts (users by role, courses by status, enrollments, certificates) + recent activity feed
-- **Audit Log:** Append-only log of all admin actions with filtering (action, time range, search)
+- **Auth & Security:** Role-based access (`Student`, `Teacher`, `Admin`), short-lived JWTs + rotating refresh tokens in `httpOnly` cookies (SHA-256 hashed), token reuse detection, and brute-force account lockout.
+- **Course Authoring (Teacher):** Markdown lessons with optional YouTube/Vimeo embeds, custom gradient/image covers, and lifecycle management (`Draft` → `Published` → `Unpublished`/`Suspended`) with publish validation.
+- **Learning Path (Student):** Course catalog with search/filtering, enrollment tracking, and sequential unlocking (lessons → final exam).
+- **Anti-Cheat Exams:** Server-side grading (answers never exposed to client), deterministic question/option shuffling per attempt, enforced time limits with auto-submit, and tab-switch (focus loss) detection.
+- **Verifiable Certificates:** Auto-issued on exam pass with immutable data snapshots, on-demand PDF generation via **QuestPDF**, unique verification codes (`LH-7K2M-9QXD`), and a rate-limited public verification endpoint.
+- **Admin Panel & Audit:** User/role management with safety guards, course moderation, certificate revocation, category CRUD, system metrics dashboard, and an append-only admin audit log.
 
 ## Tech Stack
 
