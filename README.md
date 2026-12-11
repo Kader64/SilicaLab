@@ -6,10 +6,15 @@ A learning platform where **teachers** publish courses, **students** learn from 
 ## Features
 
 - **Auth & Security:** Role-based access (`Student`, `Teacher`, `Admin`), short-lived JWTs + rotating refresh tokens in `httpOnly` cookies (SHA-256 hashed), token reuse detection, and brute-force account lockout.
+
 - **Course Authoring (Teacher):** Markdown lessons with optional YouTube/Vimeo embeds, custom gradient/image covers, and lifecycle management (`Draft` → `Published` → `Unpublished`/`Suspended`) with publish validation.
+
 - **Learning Path (Student):** Course catalog with search/filtering, enrollment tracking, and sequential unlocking (lessons → final exam).
+
 - **Anti-Cheat Exams:** Server-side grading (answers never exposed to client), deterministic question/option shuffling per attempt, enforced time limits with auto-submit, and tab-switch (focus loss) detection.
+
 - **Verifiable Certificates:** Auto-issued on exam pass with immutable data snapshots, on-demand PDF generation via **QuestPDF**, unique verification codes (`LH-7K2M-9QXD`), and a rate-limited public verification endpoint.
+
 - **Admin Panel & Audit:** User/role management with safety guards, course moderation, certificate revocation, category CRUD, system metrics dashboard, and an append-only admin audit log.
 
 ## Tech Stack
